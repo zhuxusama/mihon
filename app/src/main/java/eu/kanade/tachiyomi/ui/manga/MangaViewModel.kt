@@ -77,6 +77,7 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.chapter.interactor.FilterChaptersForDownload
+import mihon.domain.download.DownloadedSourceManager
 import mihon.domain.source.interactor.UpdateMangaFromRemote
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.CheckboxState
@@ -106,6 +107,8 @@ import tachiyomi.domain.manga.model.applyFilter
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.i18n.MR
+import tachiyomi.source.local.CachedDownloadedManga
+import tachiyomi.source.local.DownloadedSource
 import tachiyomi.source.local.isLocal
 import kotlin.math.floor
 import kotlin.time.Duration.Companion.seconds
@@ -144,6 +147,7 @@ class MangaViewModel(
     private val sourceManager: SourceManager,
     private val refreshTracks: RefreshTracks,
     private val coverCache: CoverCache,
+    private val downloadedSourceManager: DownloadedSourceManager,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -1066,6 +1070,49 @@ class MangaViewModel(
         data object RemoveFromLibrary : Dialog
         data object SettingsSheet : Dialog
         data object FullCover : Dialog
+        data object DeleteDownloadedManga : Dialog
+    }
+
+    val clearHistoryOnDelete: Boolean
+        get() = downloadedSourceManager.clearHistoryOnDelete.value
+
+    fun showDeleteDownloadedMangaDialog() {
+        dialog.value = Dialog.DeleteDownloadedManga
+    }
+
+    fun getDownloadedMangaEntryForDelete(): CachedDownloadedManga? {
+        val currentManga = successState?.manga ?: return null
+        if (currentManga.source != DownloadedSource.ID) return null
+        val cached = downloadedSourceManager.snapshotFlow.value.entries
+            .firstOrNull { it.url == currentManga.url }
+        if (cached != null) return cached
+        val parts = currentManga.url.split('/', limit = 2)
+        if (parts.size != 2) return null
+        return CachedDownloadedManga(
+            url = currentManga.url,
+            sourceDirName = parts[0],
+            mangaDirName = parts[1],
+            title = currentManga.title,
+            coverUri = currentManga.thumbnailUrl,
+            lastModified = 0L,
+            chapterCount = 0,
+        )
+    }
+
+    fun deleteDownloadedManga(clearHistory: Boolean, onDeleted: () -> Unit) {
+        val entry = getDownloadedMangaEntryForDelete() ?: return
+        dialog.value = null
+        appScope.launch(Dispatchers.IO) {
+            val deleted = downloadedSourceManager.deleteEntries(
+                entries = listOf(entry),
+                clearHistory = clearHistory,
+            )
+            if (deleted.isNotEmpty()) {
+                withContext(Dispatchers.Main) {
+                    onDeleted()
+                }
+            }
+        }
     }
 
     fun dismissDialog() {

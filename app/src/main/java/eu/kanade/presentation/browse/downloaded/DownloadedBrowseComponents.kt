@@ -450,12 +450,17 @@ private fun SortPickerChip(
     onSelectSortMode: (DownloadedSortMode) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val arrow = if (sortAscending) "↑" else "↓"
+    val directionIndicator = when {
+        sortMode == DownloadedSortMode.Random -> "↻"
+        sortAscending -> "↑"
+        else -> "↓"
+    }
     val currentLabel = when (sortMode) {
         DownloadedSortMode.Date -> androidStringResource(R.string.downloaded_source_sort_date)
         DownloadedSortMode.Title -> androidStringResource(R.string.downloaded_source_sort_title)
         DownloadedSortMode.Size -> androidStringResource(R.string.downloaded_source_sort_size)
         DownloadedSortMode.Chapters -> androidStringResource(R.string.downloaded_source_sort_chapters)
+        DownloadedSortMode.Random -> androidStringResource(R.string.downloaded_source_sort_random)
     }
 
     Box {
@@ -469,7 +474,7 @@ private fun SortPickerChip(
                     modifier = Modifier.size(FilterChipDefaults.IconSize),
                 )
             },
-            label = { Text(text = "$currentLabel $arrow", maxLines = 1) },
+            label = { Text(text = "$currentLabel $directionIndicator", maxLines = 1) },
         )
 
         DropdownMenu(
@@ -481,9 +486,14 @@ private fun SortPickerChip(
                 DownloadedSortMode.Title to R.string.downloaded_source_sort_title,
                 DownloadedSortMode.Size to R.string.downloaded_source_sort_size,
                 DownloadedSortMode.Chapters to R.string.downloaded_source_sort_chapters,
+                DownloadedSortMode.Random to R.string.downloaded_source_sort_random,
             ).forEach { (mode, labelRes) ->
                 val isCurrent = sortMode == mode
-                val suffix = if (isCurrent) " $arrow" else ""
+                val suffix = when {
+                    isCurrent && mode == DownloadedSortMode.Random -> " ↻"
+                    isCurrent -> " $directionIndicator"
+                    else -> ""
+                }
                 DropdownMenuItem(
                     text = { Text(text = androidStringResource(labelRes) + suffix) },
                     onClick = {

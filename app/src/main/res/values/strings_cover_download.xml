@@ -28,6 +28,7 @@
     <string name="downloaded_source_sort_title">Title</string>
     <string name="downloaded_source_sort_size">Size</string>
     <string name="downloaded_source_sort_chapters">Chapters</string>
+    <string name="downloaded_source_sort_random">Random shuffle</string>
 
     <string name="downloaded_source_random_pick">Pick random</string>
     <string name="downloaded_source_random_empty">No manga available to pick from</string>

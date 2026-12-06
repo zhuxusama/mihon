@@ -28,6 +28,7 @@
     <string name="downloaded_source_sort_title">標題</string>
     <string name="downloaded_source_sort_size">佔用空間</string>
     <string name="downloaded_source_sort_chapters">章節數</string>
+    <string name="downloaded_source_sort_random">隨機打亂</string>
 
     <string name="downloaded_source_random_pick">隨機看一本</string>
     <string name="downloaded_source_random_empty">目前清單沒有可隨機抽取的漫畫</string>

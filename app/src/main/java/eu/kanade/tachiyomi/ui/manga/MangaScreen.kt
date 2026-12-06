@@ -21,6 +21,7 @@ import androidx.navigation3.runtime.result.ResultEventBus
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.domain.manga.model.toSManga
 import eu.kanade.presentation.browse.components.RemoveMangaDialog
+import eu.kanade.presentation.browse.downloaded.DeleteDownloadedEntriesDialog
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.manga.ChapterSettingsDialog
 import eu.kanade.presentation.manga.DuplicateMangaDialog
@@ -64,6 +65,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.presentation.core.screens.LoadingScreen
+import tachiyomi.source.local.DownloadedSource
 
 @Composable
 fun MangaScreen(
@@ -165,6 +167,8 @@ fun MangaScreen(
             navigator.push(MigrationConfigRoute(successState.manga.id))
         }.takeIf { successState.manga.favorite },
         onEditNotesClicked = { navigator.push(MangaNotesRoute(mangaId = successState.manga.id)) },
+        onDeleteDownloadedClicked = viewModel::showDeleteDownloadedMangaDialog
+            .takeIf { successState.source is DownloadedSource },
         onMultiBookmarkClicked = viewModel::bookmarkChapters,
         onMultiMarkAsReadClicked = viewModel::markChaptersRead,
         onMarkPreviousAsReadClicked = viewModel::markPreviousChapterRead,
@@ -280,6 +284,21 @@ fun MangaScreen(
                 onValueChanged = { interval: Int -> viewModel.setFetchInterval(dialog.manga, interval) }
                     .takeIf { viewModel.isUpdateIntervalEnabled },
             )
+        }
+        MangaViewModel.Dialog.DeleteDownloadedManga -> {
+            val entry = remember(successState.manga) { viewModel.getDownloadedMangaEntryForDelete() }
+            if (entry != null) {
+                DeleteDownloadedEntriesDialog(
+                    entries = listOf(entry),
+                    initialClearHistory = viewModel.clearHistoryOnDelete,
+                    onDismissRequest = onDismissRequest,
+                    onConfirm = { clearHistory ->
+                        viewModel.deleteDownloadedManga(clearHistory) {
+                            navigator.pop()
+                        }
+                    },
+                )
+            }
         }
     }
 

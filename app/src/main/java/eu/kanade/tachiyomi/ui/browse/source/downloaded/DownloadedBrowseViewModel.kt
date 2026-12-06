@@ -47,6 +47,7 @@ enum class DownloadedSortMode {
     Title,
     Size,
     Chapters,
+    Random,
 }
 
 sealed interface DownloadedDialog {
@@ -68,6 +69,7 @@ data class DownloadedBrowseState(
     val readFilter: DownloadedReadFilter = DownloadedReadFilter.All,
     val sortMode: DownloadedSortMode = DownloadedSortMode.Date,
     val sortAscending: Boolean = false,
+    val shuffleSeed: Long = 0L,
     val readInfoByUrl: Map<String, DownloadedReadInfo> = emptyMap(),
     val selectedUrls: Set<String> = emptySet(),
     val selectionModeForced: Boolean = false,
@@ -159,6 +161,11 @@ data class DownloadedBrowseState(
                             compareByDescending<CachedDownloadedManga> { it.chapterCount }
                                 .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
                         )
+                    }
+                }
+                DownloadedSortMode.Random -> {
+                    filtered.sortedBy { entry ->
+                        Random(entry.url.hashCode().toLong() * 31L + shuffleSeed).nextLong()
                     }
                 }
             }
@@ -285,13 +292,22 @@ class DownloadedBrowseViewModel(
 
     fun selectSortMode(mode: DownloadedSortMode) {
         _state.update { current ->
-            if (current.sortMode == mode) {
-                current.copy(sortAscending = !current.sortAscending)
-            } else {
-                current.copy(
-                    sortMode = mode,
-                    sortAscending = mode == DownloadedSortMode.Title,
-                )
+            when {
+                mode == DownloadedSortMode.Random -> {
+                    current.copy(
+                        sortMode = DownloadedSortMode.Random,
+                        shuffleSeed = Random.nextLong(),
+                    )
+                }
+                current.sortMode == mode -> {
+                    current.copy(sortAscending = !current.sortAscending)
+                }
+                else -> {
+                    current.copy(
+                        sortMode = mode,
+                        sortAscending = mode == DownloadedSortMode.Title,
+                    )
+                }
             }
         }
     }
