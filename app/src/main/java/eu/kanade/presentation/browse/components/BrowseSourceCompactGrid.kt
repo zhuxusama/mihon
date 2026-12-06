@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import eu.kanade.presentation.library.components.CommonMangaItemDefaults
+import eu.kanade.presentation.library.components.CoverDownloadState
 import eu.kanade.presentation.library.components.MangaCompactGridItem
 import kotlinx.coroutines.flow.StateFlow
 import tachiyomi.domain.manga.model.Manga
@@ -25,6 +26,9 @@ fun BrowseSourceCompactGrid(
     contentPadding: PaddingValues,
     onMangaClick: (Manga) -> Unit,
     onMangaLongClick: (Manga) -> Unit,
+    onMangaDownloadClick: ((Manga) -> Unit)? = null,
+    fetchingDownloadIds: Set<Long> = emptySet(),
+    queuedDownloadIds: Set<Long> = emptySet(),
 ) {
     LazyVerticalGrid(
         columns = columns,
@@ -40,10 +44,17 @@ fun BrowseSourceCompactGrid(
 
         items(count = mangaList.itemCount) { index ->
             val manga by mangaList[index]?.collectAsState() ?: return@items
+            val downloadState = when {
+                manga.id in fetchingDownloadIds -> CoverDownloadState.Fetching
+                manga.id in queuedDownloadIds -> CoverDownloadState.Queued
+                else -> CoverDownloadState.Idle
+            }
             BrowseSourceCompactGridItem(
                 manga = manga,
                 onClick = { onMangaClick(manga) },
                 onLongClick = { onMangaLongClick(manga) },
+                onClickDownload = onMangaDownloadClick?.let { { it(manga) } },
+                coverDownloadState = downloadState,
             )
         }
 
@@ -60,6 +71,8 @@ private fun BrowseSourceCompactGridItem(
     manga: Manga,
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = onClick,
+    onClickDownload: (() -> Unit)? = null,
+    coverDownloadState: CoverDownloadState = CoverDownloadState.Idle,
 ) {
     MangaCompactGridItem(
         title = manga.title,
@@ -76,5 +89,7 @@ private fun BrowseSourceCompactGridItem(
         },
         onLongClick = onLongClick,
         onClick = onClick,
+        onClickDownload = onClickDownload,
+        coverDownloadState = coverDownloadState,
     )
 }

@@ -47,6 +47,7 @@ import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 import mihon.core.common.utils.mutate
 import mihon.core.metro.AppCoroutineScope
+import mihon.domain.download.CoverQuickDownloadManager
 import mihon.domain.library.model.search.QueryNode
 import mihon.feature.library.matches
 import tachiyomi.core.common.preference.CheckboxState
@@ -98,6 +99,7 @@ class LibraryViewModel(
     private val downloadManager: DownloadManager,
     private val downloadCache: DownloadCache,
     private val trackerManager: TrackerManager,
+    private val coverQuickDownloadManager: CoverQuickDownloadManager,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -493,6 +495,18 @@ class LibraryViewModel(
         return withContext(Dispatchers.Default) {
             chapters.getNextUnread(manga, preferences.downloadedOnly.get(), downloadManager)
         }
+    }
+
+    val fetchingDownloadIds: StateFlow<Set<Long>> get() = coverQuickDownloadManager.fetchingMangaIds
+    val queuedDownloadIds: StateFlow<Set<Long>> get() = coverQuickDownloadManager.queuedMangaIds
+    val downloadEvents get() = coverQuickDownloadManager.events
+
+    fun downloadAllChapters(manga: Manga) {
+        coverQuickDownloadManager.downloadAllChapters(
+            manga = manga,
+            screenTag = CoverQuickDownloadManager.SCREEN_LIBRARY,
+            refreshFromRemote = false,
+        )
     }
 
     /**

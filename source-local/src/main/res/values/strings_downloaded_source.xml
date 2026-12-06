@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloaded_source">Downloaded manga</string>
+    <string name="downloaded_source_empty">No downloaded manga yet</string>
+</resources>

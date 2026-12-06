@@ -22,6 +22,7 @@ import mihon.icons.materialsymbols.roundedfilled.ViewModule
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.source.local.DownloadedSource
 import tachiyomi.source.local.LocalSource
 
 @Composable
@@ -41,6 +42,7 @@ fun BrowseSourceToolbar(
     // Avoid capturing unstable source in actions lambda
     val title = source?.name
     val isLocalSource = source is LocalSource
+    val isDownloadedSource = source is DownloadedSource
     val isConfigurableSource = source is ConfigurableSource
 
     var selectingDisplayMode by remember { mutableStateOf(false) }
@@ -75,7 +77,7 @@ fun BrowseSourceToolbar(
                                 onClick = onHelpClick,
                             ),
                         )
-                    } else {
+                    } else if (!isDownloadedSource) {
                         add(
                             AppBar.OverflowAction(
                                 title = stringResource(MR.strings.action_open_in_web_view),

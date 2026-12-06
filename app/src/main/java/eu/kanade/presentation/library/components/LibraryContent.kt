@@ -37,6 +37,9 @@ fun LibraryContent(
     onChangeCurrentPage: (Int) -> Unit,
     onClickManga: (Long) -> Unit,
     onContinueReadingClicked: ((LibraryManga) -> Unit)?,
+    onDownloadClicked: ((LibraryManga) -> Unit)? = null,
+    fetchingDownloadIds: Set<Long> = emptySet(),
+    queuedDownloadIds: Set<Long> = emptySet(),
     onToggleSelection: (Category, LibraryManga) -> Unit,
     onToggleRangeSelection: (Category, LibraryManga) -> Unit,
     onRefresh: suspend () -> Boolean,
@@ -109,6 +112,9 @@ fun LibraryContent(
                 },
                 onLongClickManga = onToggleRangeSelection,
                 onClickContinueReading = onContinueReadingClicked,
+                onClickDownload = onDownloadClicked,
+                fetchingDownloadIds = fetchingDownloadIds,
+                queuedDownloadIds = queuedDownloadIds,
             )
         }
 

@@ -20,9 +20,11 @@ import eu.kanade.tachiyomi.data.coil.InstalledExtensionIcon
 import eu.kanade.tachiyomi.data.coil.InstalledSourceIcon
 import eu.kanade.tachiyomi.extension.model.Extension
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.roundedfilled.Dangerous
 import mihon.icons.materialsymbols.roundedfilled.Warning
 import tachiyomi.domain.source.model.Source
+import tachiyomi.source.local.DownloadedSource
 import tachiyomi.source.local.isLocal
 
 private val defaultModifier = Modifier
@@ -40,6 +42,14 @@ fun SourceIcon(
                 imageVector = MaterialSymbols.RoundedFilled.Warning,
                 contentDescription = null,
                 colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.error),
+                modifier = modifier.then(defaultModifier),
+            )
+        }
+        source.id == DownloadedSource.ID -> {
+            Image(
+                imageVector = MaterialSymbols.Rounded.Download,
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary),
                 modifier = modifier.then(defaultModifier),
             )
         }

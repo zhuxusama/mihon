@@ -33,7 +33,10 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.EmptyScreenAction
 import tachiyomi.presentation.core.screens.LoadingScreen
+import tachiyomi.source.local.DownloadedSource
 import tachiyomi.source.local.LocalSource
+import androidx.compose.ui.res.stringResource as androidStringResource
+import tachiyomi.source.local.R as LocalSourceR
 
 @Composable
 fun BrowseSourceContent(
@@ -48,6 +51,9 @@ fun BrowseSourceContent(
     onLocalSourceHelpClick: () -> Unit,
     onMangaClick: (Manga) -> Unit,
     onMangaLongClick: (Manga) -> Unit,
+    onMangaDownloadClick: ((Manga) -> Unit)? = null,
+    fetchingDownloadIds: Set<Long> = emptySet(),
+    queuedDownloadIds: Set<Long> = emptySet(),
 ) {
     val context = LocalContext.current
 
@@ -80,20 +86,21 @@ fun BrowseSourceContent(
     if (mangaList.itemCount == 0) {
         EmptyScreen(
             modifier = Modifier.padding(contentPadding),
-            message = when (errorState) {
-                is LoadState.Error -> getErrorMessage(errorState)
+            message = when {
+                errorState is LoadState.Error -> getErrorMessage(errorState)
+                source is DownloadedSource -> androidStringResource(LocalSourceR.string.downloaded_source_empty)
                 else -> stringResource(MR.strings.no_results_found)
             },
-            actions = if (source is LocalSource) {
-                listOf(
+            actions = when (source) {
+                is LocalSource -> listOf(
                     EmptyScreenAction(
                         stringRes = MR.strings.local_source_help_guide,
                         icon = MaterialSymbols.AutoMirroredRounded.Help,
                         onClick = onLocalSourceHelpClick,
                     ),
                 )
-            } else {
-                listOf(
+                is DownloadedSource -> emptyList()
+                else -> listOf(
                     EmptyScreenAction(
                         stringRes = MR.strings.action_retry,
                         icon = MaterialSymbols.Rounded.Refresh,
@@ -124,6 +131,9 @@ fun BrowseSourceContent(
                 contentPadding = contentPadding,
                 onMangaClick = onMangaClick,
                 onMangaLongClick = onMangaLongClick,
+                onMangaDownloadClick = onMangaDownloadClick,
+                fetchingDownloadIds = fetchingDownloadIds,
+                queuedDownloadIds = queuedDownloadIds,
             )
         }
         LibraryDisplayMode.List -> {
@@ -132,6 +142,9 @@ fun BrowseSourceContent(
                 contentPadding = contentPadding,
                 onMangaClick = onMangaClick,
                 onMangaLongClick = onMangaLongClick,
+                onMangaDownloadClick = onMangaDownloadClick,
+                fetchingDownloadIds = fetchingDownloadIds,
+                queuedDownloadIds = queuedDownloadIds,
             )
         }
         LibraryDisplayMode.CompactGrid, LibraryDisplayMode.CoverOnlyGrid -> {
@@ -141,6 +154,9 @@ fun BrowseSourceContent(
                 contentPadding = contentPadding,
                 onMangaClick = onMangaClick,
                 onMangaLongClick = onMangaLongClick,
+                onMangaDownloadClick = onMangaDownloadClick,
+                fetchingDownloadIds = fetchingDownloadIds,
+                queuedDownloadIds = queuedDownloadIds,
             )
         }
     }

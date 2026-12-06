@@ -46,6 +46,7 @@ import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.SourcePreferencesRoute
 import mihon.core.navigation.WebViewRoute
+import mihon.domain.download.CoverQuickDownloadManager
 import mihon.feature.migration.dialog.MigrateMangaDialog
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.FilterList
@@ -71,6 +72,8 @@ fun BrowseSourceScreen(
             create(sourceId = sourceId, listingQuery = listingQuery)
         }
     val state by viewModel.state.collectAsState()
+    val fetchingDownloadIds by viewModel.fetchingDownloadIds.collectAsState()
+    val queuedDownloadIds by viewModel.queuedDownloadIds.collectAsState()
 
     val navigator = LocalNavigator.current
     val setAssistUrl = LocalAssistUrl.current
@@ -114,6 +117,14 @@ fun BrowseSourceScreen(
 
     LaunchedEffect(source) {
         setAssistUrl((source as? HttpSource)?.getHomeUrl())
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.downloadEvents.collect { event ->
+            if (event.screenTag == CoverQuickDownloadManager.SCREEN_BROWSE) {
+                snackbarHostState.showSnackbar(event.message)
+            }
+        }
     }
 
     Scaffold(
@@ -215,6 +226,9 @@ fun BrowseSourceScreen(
             onHelpClick = { uriHandler.openUri(Constants.URL_HELP) },
             onLocalSourceHelpClick = onHelpClick,
             onMangaClick = { navigator.push(MangaRoute(it.id, true)) },
+            onMangaDownloadClick = viewModel::downloadAllChapters.takeIf { source is HttpSource },
+            fetchingDownloadIds = fetchingDownloadIds,
+            queuedDownloadIds = queuedDownloadIds,
             onMangaLongClick = { manga ->
                 scope.launch(Dispatchers.IO) {
                     val duplicates = viewModel.getDuplicateLibraryManga(manga)

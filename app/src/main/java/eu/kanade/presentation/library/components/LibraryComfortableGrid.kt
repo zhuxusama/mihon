@@ -18,6 +18,9 @@ internal fun LibraryComfortableGrid(
     onClick: (LibraryManga) -> Unit,
     onLongClick: (LibraryManga) -> Unit,
     onClickContinueReading: ((LibraryManga) -> Unit)?,
+    onClickDownload: ((LibraryManga) -> Unit)? = null,
+    fetchingDownloadIds: Set<Long> = emptySet(),
+    queuedDownloadIds: Set<Long> = emptySet(),
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
 ) {
@@ -33,6 +36,15 @@ internal fun LibraryComfortableGrid(
             contentType = { "library_comfortable_grid_item" },
         ) { libraryItem ->
             val manga = libraryItem.libraryManga.manga
+            val downloadState = when {
+                manga.id in fetchingDownloadIds -> CoverDownloadState.Fetching
+                manga.id in queuedDownloadIds -> CoverDownloadState.Queued
+                libraryItem.libraryManga.totalChapters > 0 &&
+                    libraryItem.downloadCount >= libraryItem.libraryManga.totalChapters -> {
+                    CoverDownloadState.Downloaded
+                }
+                else -> CoverDownloadState.Idle
+            }
             MangaComfortableGridItem(
                 isSelected = manga.id in selection,
                 title = manga.title,
@@ -60,6 +72,12 @@ internal fun LibraryComfortableGrid(
                 } else {
                     null
                 },
+                onClickDownload = if (onClickDownload != null && selection.isEmpty() && !libraryItem.isLocal) {
+                    { onClickDownload(libraryItem.libraryManga) }
+                } else {
+                    null
+                },
+                coverDownloadState = downloadState,
             )
         }
     }

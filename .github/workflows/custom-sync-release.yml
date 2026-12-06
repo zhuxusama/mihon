@@ -1,0 +1,134 @@
+name: Custom Sync & Build APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      sync_upstream:
+        description: 'Sync with upstream mihonapp/mihon (main) before building'
+        type: boolean
+        default: true
+      publish_release:
+        description: 'Publish APKs to GitHub Releases'
+        type: boolean
+        default: true
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
+  # Uncomment below to automatically check and build every Monday at 04:00 UTC:
+  # schedule:
+  #   - cron: '0 4 * * 1'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Sync & Build Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync with upstream mihonapp/mihon
+        if: github.event_name == 'workflow_dispatch' && inputs.sync_upstream == true || github.event_name == 'schedule'
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream https://github.com/mihonapp/mihon.git || git remote set-url upstream https://github.com/mihonapp/mihon.git
+          git fetch upstream main
+
+          if git merge --no-edit upstream/main; then
+            echo "Merged upstream/main cleanly."
+          else
+            echo "::error::Merge conflict with upstream/main! Conflicting files:"
+            git diff --name-only --diff-filter=U
+            git merge --abort
+            exit 1
+          fi
+
+          if ! git push origin HEAD; then
+            echo "::warning::Could not push merged commit back (for example if upstream modified .github/workflows/*). Continuing build from merged tree; you can click 'Sync fork' in GitHub UI to persist the merge."
+          fi
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version-file: .github/.java-version
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify formatting (Spotless)
+        run: ./gradlew spotlessCheck
+
+      - name: Prepare signing keystore (if configured)
+        id: signing
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$SIGNING_KEY" ] && [ -n "$KEY_STORE_PASSWORD" ] && [ -n "$ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$SIGNING_KEY" | base64 -d > "${{ runner.temp }}/custom.keystore"
+            echo "use_custom_signing=true" >> "$GITHUB_OUTPUT"
+            echo "Custom release signing keystore configured."
+          else
+            echo "use_custom_signing=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing secrets (SIGNING_KEY / KEY_STORE_PASSWORD / ALIAS / KEY_PASSWORD) are not set. Building with ephemeral debug keystore; future builds will not upgrade-install in place until signing secrets are configured."
+          fi
+
+      - name: Build Release APKs
+        env:
+          MIHON_GITHUB_RELEASE: ${{ steps.signing.outputs.use_custom_signing }}
+          storeFile: ${{ runner.temp }}/custom.keystore
+          storePassword: ${{ secrets.KEY_STORE_PASSWORD }}
+          keyAlias: ${{ secrets.ALIAS }}
+          keyPassword: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease -Pdist=local
+
+      - name: Collect build metadata
+        id: meta
+        run: |
+          VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          DATE_TAG=$(date -u +'%Y%m%d-%H%M')
+          TAG="custom-v${VERSION_NAME}-${DATE_TAG}-${SHORT_SHA}"
+          echo "version=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk "dist/mihon-custom-v${VERSION_NAME}-arm64-v8a.apk"
+          cp app/build/outputs/apk/release/app-universal-release.apk "dist/mihon-custom-v${VERSION_NAME}-universal.apk"
+
+      - name: Upload APK Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mihon-custom-apk-${{ steps.meta.outputs.tag }}
+          path: dist/*.apk
+
+      - name: Publish GitHub Release
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || github.event_name == 'schedule'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Mihon Custom v${{ steps.meta.outputs.version }} (${{ steps.meta.outputs.tag }})
+          body: |
+            Custom Mihon build with:
+            - One-tap full-manga cover download button (Browse Source & Library, without adding to library)
+            - Built-in **Downloaded manga (已下载漫画)** local source reading directly from `downloads/`
+
+            Most modern Android phones should install the `arm64-v8a` APK; use `universal` if unsure.
+          files: dist/*.apk

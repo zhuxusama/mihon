@@ -2,6 +2,7 @@ package eu.kanade.presentation.library.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -76,6 +77,8 @@ fun MangaCompactGridItem(
     isSelected: Boolean = false,
     title: String? = null,
     onClickContinueReading: (() -> Unit)? = null,
+    onClickDownload: (() -> Unit)? = null,
+    coverDownloadState: CoverDownloadState = CoverDownloadState.Idle,
     coverAlpha: Float = 1f,
     coverBadgeStart: @Composable (RowScope.() -> Unit)? = null,
     coverBadgeEnd: @Composable (RowScope.() -> Unit)? = null,
@@ -101,12 +104,14 @@ fun MangaCompactGridItem(
                     CoverTextOverlay(
                         title = title,
                         onClickContinueReading = onClickContinueReading,
+                        onClickDownload = onClickDownload,
+                        coverDownloadState = coverDownloadState,
                     )
-                } else if (onClickContinueReading != null) {
-                    ContinueReadingButton(
-                        size = ContinueReadingButtonSizeLarge,
-                        iconSize = ContinueReadingButtonIconSizeLarge,
-                        onClick = onClickContinueReading,
+                } else if (onClickDownload != null || onClickContinueReading != null) {
+                    CoverBottomActionButtons(
+                        onClickDownload = onClickDownload,
+                        coverDownloadState = coverDownloadState,
+                        onClickContinueReading = onClickContinueReading,
                         modifier = Modifier
                             .padding(ContinueReadingButtonGridPadding)
                             .align(Alignment.BottomEnd),
@@ -124,6 +129,8 @@ fun MangaCompactGridItem(
 private fun BoxScope.CoverTextOverlay(
     title: String,
     onClickContinueReading: (() -> Unit)? = null,
+    onClickDownload: (() -> Unit)? = null,
+    coverDownloadState: CoverDownloadState = CoverDownloadState.Idle,
 ) {
     Box(
         modifier = Modifier
@@ -156,16 +163,30 @@ private fun BoxScope.CoverTextOverlay(
             ),
             minLines = 1,
         )
-        if (onClickContinueReading != null) {
-            ContinueReadingButton(
-                size = ContinueReadingButtonSizeSmall,
-                iconSize = ContinueReadingButtonIconSizeSmall,
-                onClick = onClickContinueReading,
+        if (onClickDownload != null || onClickContinueReading != null) {
+            Column(
                 modifier = Modifier.padding(
                     end = ContinueReadingButtonGridPadding,
                     bottom = ContinueReadingButtonGridPadding,
                 ),
-            )
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (onClickDownload != null) {
+                    CoverDownloadButton(
+                        state = coverDownloadState,
+                        size = ContinueReadingButtonSizeSmall,
+                        iconSize = ContinueReadingButtonIconSizeSmall,
+                        onClick = onClickDownload,
+                    )
+                }
+                if (onClickContinueReading != null) {
+                    ContinueReadingButton(
+                        size = ContinueReadingButtonSizeSmall,
+                        iconSize = ContinueReadingButtonIconSizeSmall,
+                        onClick = onClickContinueReading,
+                    )
+                }
+            }
         }
     }
 }
@@ -185,6 +206,8 @@ fun MangaComfortableGridItem(
     coverBadgeStart: (@Composable RowScope.() -> Unit)? = null,
     coverBadgeEnd: (@Composable RowScope.() -> Unit)? = null,
     onClickContinueReading: (() -> Unit)? = null,
+    onClickDownload: (() -> Unit)? = null,
+    coverDownloadState: CoverDownloadState = CoverDownloadState.Idle,
 ) {
     GridItemSelectable(
         isSelected = isSelected,
@@ -204,11 +227,11 @@ fun MangaComfortableGridItem(
                 badgesStart = coverBadgeStart,
                 badgesEnd = coverBadgeEnd,
                 content = {
-                    if (onClickContinueReading != null) {
-                        ContinueReadingButton(
-                            size = ContinueReadingButtonSizeLarge,
-                            iconSize = ContinueReadingButtonIconSizeLarge,
-                            onClick = onClickContinueReading,
+                    if (onClickDownload != null || onClickContinueReading != null) {
+                        CoverBottomActionButtons(
+                            onClickDownload = onClickDownload,
+                            coverDownloadState = coverDownloadState,
+                            onClickContinueReading = onClickContinueReading,
                             modifier = Modifier
                                 .padding(ContinueReadingButtonGridPadding)
                                 .align(Alignment.BottomEnd),
@@ -338,6 +361,8 @@ fun MangaListItem(
     isSelected: Boolean = false,
     coverAlpha: Float = 1f,
     onClickContinueReading: (() -> Unit)? = null,
+    onClickDownload: (() -> Unit)? = null,
+    coverDownloadState: CoverDownloadState = CoverDownloadState.Idle,
 ) {
     Row(
         modifier = Modifier
@@ -366,12 +391,54 @@ fun MangaListItem(
             style = MaterialTheme.typography.bodyMedium,
         )
         BadgeGroup(content = badge)
+        if (onClickDownload != null) {
+            CoverDownloadButton(
+                state = coverDownloadState,
+                size = ContinueReadingButtonSizeSmall,
+                iconSize = ContinueReadingButtonIconSizeSmall,
+                onClick = onClickDownload,
+                modifier = Modifier.padding(start = ContinueReadingButtonListSpacing),
+            )
+        }
         if (onClickContinueReading != null) {
             ContinueReadingButton(
                 size = ContinueReadingButtonSizeSmall,
                 iconSize = ContinueReadingButtonIconSizeSmall,
                 onClick = onClickContinueReading,
                 modifier = Modifier.padding(start = ContinueReadingButtonListSpacing),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CoverBottomActionButtons(
+    onClickDownload: (() -> Unit)?,
+    coverDownloadState: CoverDownloadState,
+    onClickContinueReading: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val hasBoth = onClickDownload != null && onClickContinueReading != null
+    val size = if (hasBoth) ContinueReadingButtonSizeSmall else ContinueReadingButtonSizeLarge
+    val iconSize = if (hasBoth) ContinueReadingButtonIconSizeSmall else ContinueReadingButtonIconSizeLarge
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (onClickDownload != null) {
+            CoverDownloadButton(
+                state = coverDownloadState,
+                size = size,
+                iconSize = iconSize,
+                onClick = onClickDownload,
+            )
+        }
+        if (onClickContinueReading != null) {
+            ContinueReadingButton(
+                size = size,
+                iconSize = iconSize,
+                onClick = onClickContinueReading,
             )
         }
     }

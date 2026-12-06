@@ -39,6 +39,7 @@ import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.MigrationConfigRoute
+import mihon.domain.download.CoverQuickDownloadManager
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
 import tachiyomi.core.common.i18n.stringResource
@@ -64,8 +65,18 @@ fun LibraryTab() {
     val viewModel = metroViewModel<LibraryViewModel>()
     val settingsViewModel = metroViewModel<LibrarySettingsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val fetchingDownloadIds by viewModel.fetchingDownloadIds.collectAsStateWithLifecycle()
+    val queuedDownloadIds by viewModel.queuedDownloadIds.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) {
+        viewModel.downloadEvents.collect { event ->
+            if (event.screenTag == CoverQuickDownloadManager.SCREEN_LIBRARY) {
+                snackbarHostState.showSnackbar(event.message)
+            }
+        }
+    }
 
     val onClickRefresh: suspend (Category?) -> Boolean = { category ->
         val started = LibraryUpdateWorker.startNow(context.workManager, category)
@@ -175,6 +186,9 @@ fun LibraryTab() {
                         }
                         Unit
                     }.takeIf { state.showMangaContinueButton },
+                    onDownloadClicked = { viewModel.downloadAllChapters(it.manga) },
+                    fetchingDownloadIds = fetchingDownloadIds,
+                    queuedDownloadIds = queuedDownloadIds,
                     onToggleSelection = viewModel::toggleSelection,
                     onToggleRangeSelection = { category, manga ->
                         viewModel.toggleRangeSelection(category, manga)

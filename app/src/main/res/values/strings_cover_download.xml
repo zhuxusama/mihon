@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cover_download_action">Download all chapters</string>
+    <string name="cover_download_queued">Queued %1$d chapters for %2$s</string>
+    <string name="cover_download_already_downloaded">All chapters of %1$s are already downloaded</string>
+    <string name="cover_download_already_queued">%1$s is already in the download queue</string>
+    <string name="cover_download_no_chapters">No chapters found for %1$s</string>
+    <string name="cover_download_source_unavailable">Source is unavailable for download</string>
+    <string name="cover_download_failed">Failed to queue %1$s: %2$s</string>
+</resources>

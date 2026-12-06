@@ -42,6 +42,9 @@ fun LibraryPager(
     onClickManga: (Category, LibraryManga) -> Unit,
     onLongClickManga: (Category, LibraryManga) -> Unit,
     onClickContinueReading: ((LibraryManga) -> Unit)?,
+    onClickDownload: ((LibraryManga) -> Unit)? = null,
+    fetchingDownloadIds: Set<Long> = emptySet(),
+    queuedDownloadIds: Set<Long> = emptySet(),
 ) {
     HorizontalPager(
         modifier = Modifier.fillMaxSize(),
@@ -87,6 +90,9 @@ fun LibraryPager(
                     onClick = onClickManga,
                     onLongClick = onLongClickManga,
                     onClickContinueReading = onClickContinueReading,
+                    onClickDownload = onClickDownload,
+                    fetchingDownloadIds = fetchingDownloadIds,
+                    queuedDownloadIds = queuedDownloadIds,
                     searchQuery = searchQuery,
                     onGlobalSearchClicked = onGlobalSearchClicked,
                 )
@@ -101,6 +107,9 @@ fun LibraryPager(
                     onClick = onClickManga,
                     onLongClick = onLongClickManga,
                     onClickContinueReading = onClickContinueReading,
+                    onClickDownload = onClickDownload,
+                    fetchingDownloadIds = fetchingDownloadIds,
+                    queuedDownloadIds = queuedDownloadIds,
                     searchQuery = searchQuery,
                     onGlobalSearchClicked = onGlobalSearchClicked,
                 )
@@ -114,6 +123,9 @@ fun LibraryPager(
                     onClick = onClickManga,
                     onLongClick = onLongClickManga,
                     onClickContinueReading = onClickContinueReading,
+                    onClickDownload = onClickDownload,
+                    fetchingDownloadIds = fetchingDownloadIds,
+                    queuedDownloadIds = queuedDownloadIds,
                     searchQuery = searchQuery,
                     onGlobalSearchClicked = onGlobalSearchClicked,
                 )

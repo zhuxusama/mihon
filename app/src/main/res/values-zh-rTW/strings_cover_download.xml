@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cover_download_action">下載整本漫畫</string>
+    <string name="cover_download_queued">已將《%2$s》的 %1$d 話加入下載佇列</string>
+    <string name="cover_download_already_downloaded">《%1$s》的全部章節已下載</string>
+    <string name="cover_download_already_queued">《%1$s》已在下載佇列中</string>
+    <string name="cover_download_no_chapters">找不到《%1$s》的可用章節</string>
+    <string name="cover_download_source_unavailable">該來源不可用或不支援下載</string>
+    <string name="cover_download_failed">下載《%1$s》失敗：%2$s</string>
+</resources>

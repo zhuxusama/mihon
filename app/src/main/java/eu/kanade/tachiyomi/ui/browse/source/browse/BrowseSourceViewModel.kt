@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mihon.core.metro.AppCoroutineScope
+import mihon.domain.download.CoverQuickDownloadManager
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.mapAsCheckboxState
 import tachiyomi.domain.category.interactor.GetCategories
@@ -79,6 +80,7 @@ class BrowseSourceViewModel(
     private val getManga: GetManga,
     private val updateManga: UpdateManga,
     private val addTracks: AddTracks,
+    private val coverQuickDownloadManager: CoverQuickDownloadManager,
     getIncognitoState: GetIncognitoState,
 ) : ViewModel() {
 
@@ -93,6 +95,18 @@ class BrowseSourceViewModel(
     }
 
     var displayMode by sourcePreferences.sourceDisplayMode.asState(viewModelScope)
+
+    val fetchingDownloadIds: StateFlow<Set<Long>> get() = coverQuickDownloadManager.fetchingMangaIds
+    val queuedDownloadIds: StateFlow<Set<Long>> get() = coverQuickDownloadManager.queuedMangaIds
+    val downloadEvents get() = coverQuickDownloadManager.events
+
+    fun downloadAllChapters(manga: Manga) {
+        coverQuickDownloadManager.downloadAllChapters(
+            manga = manga,
+            screenTag = CoverQuickDownloadManager.SCREEN_BROWSE,
+            refreshFromRemote = true,
+        )
+    }
 
     private val source: Source? get() = state.value.source
 
