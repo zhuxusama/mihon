@@ -104,8 +104,8 @@ class DownloadedSource(
                 }
 
             val sortState = filters.filterIsInstance<OrderBy>().firstOrNull()?.state
-            entries = when (sortState?.index) {
-                0 -> {
+            entries = when {
+                sortState != null && sortState.index == 0 -> {
                     if (sortState.ascending) {
                         entries.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.mangaDirName })
                     } else {

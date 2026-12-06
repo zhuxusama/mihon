@@ -7,4 +7,5 @@
     <string name="cover_download_no_chapters">No chapters found for %1$s</string>
     <string name="cover_download_source_unavailable">Source is unavailable for download</string>
     <string name="cover_download_failed">Failed to queue %1$s: %2$s</string>
+    <string name="downloaded_source_empty">No downloaded manga yet</string>
 </resources>

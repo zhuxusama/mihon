@@ -17,6 +17,7 @@ import eu.kanade.presentation.browse.components.BrowseSourceCompactGrid
 import eu.kanade.presentation.browse.components.BrowseSourceList
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.formattedMessage
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.source.Source
 import kotlinx.coroutines.flow.StateFlow
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -36,7 +37,6 @@ import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.source.local.DownloadedSource
 import tachiyomi.source.local.LocalSource
 import androidx.compose.ui.res.stringResource as androidStringResource
-import tachiyomi.source.local.R as LocalSourceR
 
 @Composable
 fun BrowseSourceContent(
@@ -88,7 +88,7 @@ fun BrowseSourceContent(
             modifier = Modifier.padding(contentPadding),
             message = when {
                 errorState is LoadState.Error -> getErrorMessage(errorState)
-                source is DownloadedSource -> androidStringResource(LocalSourceR.string.downloaded_source_empty)
+                source is DownloadedSource -> androidStringResource(R.string.downloaded_source_empty)
                 else -> stringResource(MR.strings.no_results_found)
             },
             actions = when (source) {
