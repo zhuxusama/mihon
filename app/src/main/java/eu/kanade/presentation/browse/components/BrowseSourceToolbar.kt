@@ -13,20 +13,16 @@ import eu.kanade.presentation.components.AppBarTitle
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.components.RadioMenuItem
 import eu.kanade.presentation.components.SearchToolbar
-import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.Source
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredroundedfilled.ViewList
-import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.roundedfilled.ViewCompact
 import mihon.icons.materialsymbols.roundedfilled.ViewModule
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.source.local.DownloadedSource
 import tachiyomi.source.local.LocalSource
-import androidx.compose.ui.res.stringResource as androidStringResource
 
 @Composable
 fun BrowseSourceToolbar(
@@ -40,16 +36,11 @@ fun BrowseSourceToolbar(
     onHelpClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onSearch: (String) -> Unit,
-    isScanningDownloads: Boolean = false,
-    onScanDownloadsIncremental: (() -> Unit)? = null,
-    onScanDownloadsFull: (() -> Unit)? = null,
-    onShowDownloadsCacheInfo: (() -> Unit)? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
     // Avoid capturing unstable source in actions lambda
     val title = source?.name
     val isLocalSource = source is LocalSource
-    val isDownloadedSource = source is DownloadedSource
     val isConfigurableSource = source is ConfigurableSource
 
     var selectingDisplayMode by remember { mutableStateOf(false) }
@@ -64,16 +55,6 @@ fun BrowseSourceToolbar(
         actions = {
             AppBarActions(
                 actions = buildList {
-                    if (isDownloadedSource && onScanDownloadsIncremental != null) {
-                        add(
-                            AppBar.Action(
-                                title = androidStringResource(R.string.downloaded_source_scan_incremental),
-                                icon = MaterialSymbols.Rounded.Refresh,
-                                enabled = !isScanningDownloads,
-                                onClick = onScanDownloadsIncremental,
-                            ),
-                        )
-                    }
                     add(
                         AppBar.Action(
                             title = stringResource(MR.strings.action_display_mode),
@@ -94,31 +75,6 @@ fun BrowseSourceToolbar(
                                 onClick = onHelpClick,
                             ),
                         )
-                    } else if (isDownloadedSource) {
-                        if (onScanDownloadsIncremental != null) {
-                            add(
-                                AppBar.OverflowAction(
-                                    title = androidStringResource(R.string.downloaded_source_scan_incremental),
-                                    onClick = onScanDownloadsIncremental,
-                                ),
-                            )
-                        }
-                        if (onScanDownloadsFull != null) {
-                            add(
-                                AppBar.OverflowAction(
-                                    title = androidStringResource(R.string.downloaded_source_scan_full),
-                                    onClick = onScanDownloadsFull,
-                                ),
-                            )
-                        }
-                        if (onShowDownloadsCacheInfo != null) {
-                            add(
-                                AppBar.OverflowAction(
-                                    title = androidStringResource(R.string.downloaded_source_cache_info),
-                                    onClick = onShowDownloadsCacheInfo,
-                                ),
-                            )
-                        }
                     } else {
                         add(
                             AppBar.OverflowAction(

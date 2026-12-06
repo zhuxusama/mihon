@@ -29,7 +29,6 @@ fun BrowseSourceCompactGrid(
     onMangaDownloadClick: ((Manga) -> Unit)? = null,
     fetchingDownloadIds: Set<Long> = emptySet(),
     queuedDownloadIds: Set<Long> = emptySet(),
-    onMangaDeleteClick: ((Manga) -> Unit)? = null,
 ) {
     LazyVerticalGrid(
         columns = columns,
@@ -56,7 +55,6 @@ fun BrowseSourceCompactGrid(
                 onLongClick = { onMangaLongClick(manga) },
                 onClickDownload = onMangaDownloadClick?.let { { it(manga) } },
                 coverDownloadState = downloadState,
-                onClickDelete = onMangaDeleteClick?.let { { it(manga) } },
             )
         }
 
@@ -75,7 +73,6 @@ private fun BrowseSourceCompactGridItem(
     onLongClick: () -> Unit = onClick,
     onClickDownload: (() -> Unit)? = null,
     coverDownloadState: CoverDownloadState = CoverDownloadState.Idle,
-    onClickDelete: (() -> Unit)? = null,
 ) {
     MangaCompactGridItem(
         title = manga.title,
@@ -94,6 +91,5 @@ private fun BrowseSourceCompactGridItem(
         onClick = onClick,
         onClickDownload = onClickDownload,
         coverDownloadState = coverDownloadState,
-        onClickDelete = onClickDelete,
     )
 }

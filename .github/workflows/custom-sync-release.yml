@@ -136,7 +136,8 @@ jobs:
             Custom Mihon build with:
             - One-tap full-manga cover download button (Browse Source & Library, without adding to library)
             - Built-in **Downloaded manga (已下载漫画)** local source reading directly from `downloads/`
-            - Persistent index cache + watermark incremental scan + manual full rescan + cover delete support
+            - Everything-style batched SAF/File background streaming traversal + watermark index cache + auto-index on download completion
+            - Source & read-status filter chips, multi-sort (date/title/size/chapters), manual Storage Analysis, random pick, multi-select batch delete (with optional reading history cleanup), duplicate finder, and `*_tmp` / empty-folder cleanup
 
             Most modern Android phones should install the `arm64-v8a` APK; use `universal` if unsure.
           files: dist/*.apk

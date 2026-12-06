@@ -1,6 +1,8 @@
 package tachiyomi.source.local
 
 import android.content.Context
+import android.net.Uri
+import androidx.core.net.toUri
 import com.hippo.unifile.UniFile
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -14,10 +16,10 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.SMangaUpdate
 import eu.kanade.tachiyomi.util.lang.compareToCaseInsensitiveNaturalOrder
-import eu.kanade.tachiyomi.util.storage.DiskUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -43,13 +45,14 @@ import tachiyomi.source.local.filter.OrderBy
 import tachiyomi.source.local.io.Archive
 import tachiyomi.source.local.io.Format
 import tachiyomi.source.local.metadata.fillMetadata
+import java.io.File
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
 
 /**
  * Built-in local-like source that reads downloaded manga directly from `<baseDir>/downloads/<source>/<manga>/`
- * with a persistent watermark index cache ([DownloadedIndexCache]), manual incremental/full scan support,
- * and on-disk deletion.
+ * with an Everything-inspired batched SAF/File scanner, streaming watermark index cache, manual storage size
+ * analysis, tmp cleanup, and batch deletion.
  */
 @Inject
 @SingleIn(AppScope::class)
@@ -57,11 +60,15 @@ class DownloadedSource(
     private val context: Context,
     private val storageManager: StorageManager,
     private val indexCache: DownloadedIndexCache,
+    private val scanner: FastDownloadsScanner,
     private val xml: XML,
 ) : Source, UnmeteredSource {
 
     @Suppress("PrivatePropertyName")
     private val DefaultFilters = FilterList(OrderBy.Latest(context))
+
+    val snapshotFlow: StateFlow<DownloadedIndexSnapshot>
+        get() = indexCache.snapshotFlow
 
     override val name: String
         get() = context.getString(R.string.downloaded_source)
@@ -80,7 +87,7 @@ class DownloadedSource(
 
     override suspend fun getSearchManga(page: Int, query: String, filters: FilterList): MangasPage =
         withContext(Dispatchers.IO) {
-            val snapshot = indexCache.getOrInitSnapshot(::inspectMangaDir)
+            val snapshot = indexCache.getOrInitSnapshot(::inspectMangaDirFast)
 
             var entries = snapshot.entries.filter { entry ->
                 query.isBlank() ||
@@ -118,38 +125,89 @@ class DownloadedSource(
             MangasPage(mangas, false)
         }
 
-    /**
-     * Incrementally scans `downloads/` using the stored watermark, skipping unchanged manga folders.
-     */
-    suspend fun scanIncremental(): DownloadedScanSummary = indexCache.scanIncremental(::inspectMangaDir)
+    suspend fun ensureCacheLoaded(): DownloadedIndexSnapshot = indexCache.ensureLoaded()
 
-    /**
-     * Resets the watermark and performs a full traversal of `downloads/`.
-     */
-    suspend fun scanFull(): DownloadedScanSummary = indexCache.scanFull(::inspectMangaDir)
+    suspend fun needsInitialScan(): Boolean = indexCache.needsInitialScan()
 
-    /**
-     * Returns the current cached index snapshot (count + watermark timestamp) without scanning disk.
-     */
+    suspend fun scanStreaming(
+        fullScan: Boolean,
+        onProgress: (DownloadedScanProgress) -> Unit,
+    ): DownloadedScanSummary = indexCache.scanStreaming(
+        fullScan = fullScan,
+        inspectManga = ::inspectMangaDirFast,
+        onProgress = onProgress,
+    )
+
+    suspend fun backfillMissingCovers(
+        onProgress: (DownloadedScanProgress) -> Unit,
+    ): Int = indexCache.backfillMissingCovers(
+        backfillCover = ::extractArchiveCoverToCacheFile,
+        onProgress = onProgress,
+    )
+
+    suspend fun upsertSingleManga(sourceDirName: String, mangaDirName: String) {
+        indexCache.upsertSingleManga(
+            sourceDirName = sourceDirName,
+            mangaDirName = mangaDirName,
+            inspectManga = ::inspectMangaDirFast,
+        )
+    }
+
+    suspend fun analyzeStorageSizes(
+        onProgress: (DownloadedScanProgress) -> Unit,
+    ): StorageAnalysisSummary = indexCache.analyzeStorageSizes(onProgress)
+
+    suspend fun scanResidualTmpAndEmpty(): TmpCleanupScanResult = indexCache.scanResidualTmpAndEmpty()
+
+    suspend fun cleanupResidualEntries(items: List<ResidualTmpEntry>): TmpCleanupSummary =
+        indexCache.cleanupResidualEntries(items)
+
     suspend fun getIndexStatus(): DownloadedIndexSnapshot = indexCache.getCurrentStatus()
 
     /**
-     * Deletes a downloaded manga directory from disk and immediately removes it from the index cache.
+     * Deletes one or more downloaded manga directories from disk and removes them from the index cache.
+     * Returns the set of manga URLs successfully deleted (or already absent on disk).
      */
-    suspend fun deleteManga(mangaUrl: String): Boolean = withContext(Dispatchers.IO) {
-        val parts = mangaUrl.split('/', limit = 2)
-        if (parts.size != 2) return@withContext false
-        val (sourceDirName, mangaDirName) = parts
-        val downloadsDir = storageManager.getDownloadsDirectory() ?: return@withContext false
-        val sourceDir = downloadsDir.findFile(sourceDirName)
-        val mangaDir = sourceDir?.findFile(mangaDirName)
+    suspend fun deleteMangas(mangaUrls: Collection<String>): Set<String> = withContext(Dispatchers.IO) {
+        if (mangaUrls.isEmpty()) return@withContext emptySet()
+        val downloadsDir = storageManager.getDownloadsDirectory() ?: return@withContext emptySet()
+        val deletedUrls = HashSet<String>(mangaUrls.size)
+        val touchedSourceDirs = HashMap<String, UniFile>()
 
-        val deleted = mangaDir?.delete() ?: false
-        if (sourceDir != null && sourceDir.listFiles().orEmpty().isEmpty()) {
-            sourceDir.delete()
+        for (mangaUrl in mangaUrls) {
+            val parts = mangaUrl.split('/', limit = 2)
+            if (parts.size != 2) continue
+            val (sourceDirName, mangaDirName) = parts
+            val sourceDir = if (sourceDirName in touchedSourceDirs) {
+                touchedSourceDirs[sourceDirName]
+            } else {
+                downloadsDir.findFile(sourceDirName)?.also { found ->
+                    touchedSourceDirs[sourceDirName] = found
+                }
+            }
+            val mangaDir = sourceDir?.findFile(mangaDirName)
+            val deleted = mangaDir?.delete() ?: true
+            if (deleted) {
+                val _ = deletedUrls.add(mangaUrl)
+            }
         }
-        indexCache.removeEntry(mangaUrl)
-        deleted || mangaDir == null
+
+        for (sourceDir in touchedSourceDirs.values) {
+            val remaining = sourceDir.listFiles().orEmpty()
+                .filterNot { it.name.orEmpty().startsWith('.') }
+            if (remaining.isEmpty()) {
+                val _ = sourceDir.delete()
+            }
+        }
+
+        if (deletedUrls.isNotEmpty()) {
+            indexCache.removeEntries(deletedUrls)
+        }
+        deletedUrls
+    }
+
+    suspend fun deleteManga(mangaUrl: String): Boolean {
+        return mangaUrl in deleteMangas(listOf(mangaUrl))
     }
 
     override suspend fun getMangaUpdate(
@@ -163,33 +221,185 @@ class DownloadedSource(
         SMangaUpdate(asyncManga?.await() ?: manga, asyncChapters?.await() ?: chapters)
     }
 
-    private suspend fun inspectMangaDir(
+    /**
+     * Zero-write fast inspection using batched [FastDownloadsScanner] directory queries.
+     * Directory chapters resolve their first image URI directly without copying `cover.jpg` to SAF.
+     * Archive-only chapters defer cover extraction to Stage 2 internal cache backfill.
+     */
+    private fun inspectMangaDirFast(
+        root: FastDownloadsScanner.RootHandle,
         sourceDirName: String,
-        mangaDirName: String,
-        mangaDir: UniFile,
+        mangaDir: FastChildEntry,
     ): CachedDownloadedManga? {
-        val mangaDirFiles = mangaDir.listFiles().orEmpty()
-        val completedChapters = getCompletedChapterFiles(mangaDirFiles)
+        val children = scanner.listChildren(root, mangaDir)
+        val completedChapters = children.filter { child ->
+            val name = child.name
+            if (name.startsWith('.') || name.endsWith(TMP_DIR_SUFFIX)) return@filter false
+            child.isDirectory ||
+                FastDownloadsScanner.isArchiveFileName(name) ||
+                FastDownloadsScanner.isEpubFileName(name)
+        }
         if (completedChapters.isEmpty()) return null
 
-        val coverFile = findCoverInFiles(mangaDirFiles) ?: ensureCoverFromChapters(mangaDir, completedChapters)
-        val title = readSeriesTitle(mangaDirFiles) ?: mangaDirName
+        val url = "$sourceDirName/${mangaDir.name}"
+        val explicitCover = children.firstOrNull { child ->
+            !child.isDirectory &&
+                FastDownloadsScanner.nameWithoutExtensionOf(child.name).equals("cover", ignoreCase = true) &&
+                FastDownloadsScanner.isImageFileName(child.name)
+        }
+
+        var coverUri: String? = explicitCover?.uriString
+        var coverChecked = explicitCover != null
+
+        if (coverUri == null) {
+            val internalCover = indexCache.internalCoverFileFor(url)
+            if (internalCover.exists() && internalCover.length() > 0L) {
+                coverUri = Uri.fromFile(internalCover).toString()
+                coverChecked = true
+            }
+        }
+
+        if (coverUri == null) {
+            val firstChapter = completedChapters
+                .sortedWith { f1, f2 -> f1.name.compareToCaseInsensitiveNaturalOrder(f2.name) }
+                .firstOrNull()
+
+            if (firstChapter != null && firstChapter.isDirectory) {
+                val firstImage = scanner.listChildren(root, firstChapter)
+                    .asSequence()
+                    .filter { !it.isDirectory && FastDownloadsScanner.isImageFileName(it.name) }
+                    .sortedWith { f1, f2 -> f1.name.compareToCaseInsensitiveNaturalOrder(f2.name) }
+                    .firstOrNull()
+                coverUri = firstImage?.uriString
+                coverChecked = true
+            } else {
+                // Archive/EPUB chapter: let Stage 2 extract thumbnail to internal cache without blocking scan.
+                coverChecked = false
+            }
+        }
+
+        val comicInfoEntry = children.firstOrNull { !it.isDirectory && it.name == COMIC_INFO_FILE }
+        val title = comicInfoEntry?.let { readSeriesTitleFromUri(it.uriString) } ?: mangaDir.name
 
         return CachedDownloadedManga(
-            url = "$sourceDirName/$mangaDirName",
+            url = url,
             sourceDirName = sourceDirName,
-            mangaDirName = mangaDirName,
+            mangaDirName = mangaDir.name,
             title = title,
-            coverUri = coverFile?.uri?.toString(),
-            lastModified = mangaDir.lastModified(),
+            coverUri = coverUri,
+            lastModified = mangaDir.lastModified,
             chapterCount = completedChapters.size,
+            sizeBytes = CachedDownloadedManga.UNKNOWN_SIZE,
+            coverChecked = coverChecked,
         )
     }
 
-    private fun readSeriesTitle(mangaDirFiles: Array<out UniFile>): String? {
-        val comicInfoFile = mangaDirFiles.firstOrNull { it.name == COMIC_INFO_FILE } ?: return null
+    private fun extractArchiveCoverToCacheFile(
+        root: FastDownloadsScanner.RootHandle,
+        entry: CachedDownloadedManga,
+        targetCacheFile: File,
+    ): String? {
+        val sourceEntry = scanner.findChild(root, null, entry.sourceDirName)?.takeIf { it.isDirectory }
+            ?: return null
+        val mangaEntry = scanner.findChild(root, sourceEntry, entry.mangaDirName)?.takeIf { it.isDirectory }
+            ?: return null
+        val firstChapter = scanner.listChildren(root, mangaEntry)
+            .filter { child ->
+                val name = child.name
+                !name.startsWith('.') &&
+                    !name.endsWith(TMP_DIR_SUFFIX) &&
+                    (
+                        child.isDirectory ||
+                            FastDownloadsScanner.isArchiveFileName(name) ||
+                            FastDownloadsScanner.isEpubFileName(name)
+                        )
+            }
+            .sortedWith { f1, f2 -> f1.name.compareToCaseInsensitiveNaturalOrder(f2.name) }
+            .firstOrNull()
+            ?: return null
+
+        if (firstChapter.isDirectory) {
+            return scanner.listChildren(root, firstChapter)
+                .asSequence()
+                .filter { !it.isDirectory && FastDownloadsScanner.isImageFileName(it.name) }
+                .sortedWith { f1, f2 -> f1.name.compareToCaseInsensitiveNaturalOrder(f2.name) }
+                .firstOrNull()
+                ?.uriString
+        }
+
+        val chapterUniFile = UniFile.fromUri(context, firstChapter.uriString.toUri()) ?: return null
+        return extractCoverToInternalFile(chapterUniFile, targetCacheFile)
+    }
+
+    private fun extractCoverToInternalFile(chapterFile: UniFile, targetFile: File): String? {
         return try {
-            comicInfoFile.openInputStream().use { stream ->
+            when (val format = Format.valueOf(chapterFile)) {
+                is Format.Directory -> {
+                    val entry = format.file.listFiles()
+                        ?.sortedWith { f1, f2 ->
+                            f1.name.orEmpty().compareToCaseInsensitiveNaturalOrder(f2.name.orEmpty())
+                        }
+                        ?.find { !it.isDirectory && FastDownloadsScanner.isImageFileName(it.name.orEmpty()) }
+                    entry?.uri?.toString()
+                }
+                is Format.Archive -> {
+                    format.file.archiveReader(context).use { reader ->
+                        val entry = reader.useEntries { entries ->
+                            entries
+                                .sortedWith { f1, f2 -> f1.name.compareToCaseInsensitiveNaturalOrder(f2.name) }
+                                .find { it.isFile && FastDownloadsScanner.isImageFileName(it.name) }
+                        }
+                        entry?.let {
+                            reader.getInputStream(it.name)?.let { stream ->
+                                writeInternalCoverFile(targetFile, stream)
+                            }
+                        }
+                    }
+                }
+                is Format.Epub -> {
+                    format.file.epubReader(context).use { epub ->
+                        val entry = epub.getImagesFromPages().firstOrNull()
+                        entry?.let {
+                            epub.getInputStream(it)?.let { stream ->
+                                writeInternalCoverFile(targetFile, stream)
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            logcat(LogPriority.WARN, e) { "Error extracting cover from ${chapterFile.name}" }
+            null
+        }
+    }
+
+    private fun writeInternalCoverFile(targetFile: File, inputStream: InputStream): String? {
+        targetFile.parentFile?.mkdirs()
+        val tempFile = File(targetFile.parentFile, "${targetFile.name}.tmp")
+        return try {
+            inputStream.use { input ->
+                tempFile.outputStream().use { output ->
+                    val _ = input.copyTo(output)
+                }
+            }
+            if (!tempFile.renameTo(targetFile)) {
+                val _ = tempFile.copyTo(targetFile, overwrite = true)
+                val _ = tempFile.delete()
+            }
+            Uri.fromFile(targetFile).toString()
+        } catch (e: Throwable) {
+            val _ = tempFile.delete()
+            logcat(LogPriority.WARN, e) { "Failed writing internal cached cover ${targetFile.name}" }
+            null
+        }
+    }
+
+    private fun readSeriesTitleFromUri(uriString: String): String? {
+        return try {
+            val file = UniFile.fromUri(context, uriString.toUri()) ?: return null
+            file.openInputStream().use { stream ->
                 parseComicInfo(stream).series?.value?.takeIf { it.isNotBlank() }
             }
         } catch (e: CancellationException) {
@@ -203,19 +413,20 @@ class DownloadedSource(
         val mangaDir = getMangaDirectory(manga.url) ?: return@withContext manga
         val mangaDirFiles = mangaDir.listFiles().orEmpty()
         val completedChapters = getCompletedChapterFiles(mangaDirFiles)
-        (findCoverInFiles(mangaDirFiles) ?: ensureCoverFromChapters(mangaDir, completedChapters))?.let {
-            manga.thumbnail_url = it.uri.toString()
-        }
+        (findCoverInFiles(mangaDirFiles)?.uri?.toString() ?: ensureCoverFromChapters(manga.url, completedChapters))
+            ?.let { manga.thumbnail_url = it }
 
         try {
             val comicInfoFile = mangaDirFiles.firstOrNull { it.name == COMIC_INFO_FILE }
-
             if (comicInfoFile != null) {
                 comicInfoFile.openInputStream().use { setMangaDetailsFromComicInfoFile(it, manga) }
             } else {
-                val copiedFile = copyComicInfoFileFromChapters(completedChapters, mangaDir)
-                if (copiedFile != null) {
-                    copiedFile.openInputStream().use { setMangaDetailsFromComicInfoFile(it, manga) }
+                for (chapter in completedChapters) {
+                    val parsed = getComicInfoForChapter(chapter) { stream ->
+                        setMangaDetailsFromComicInfoFile(stream, manga)
+                        true
+                    }
+                    if (parsed == true) break
                 }
             }
         } catch (e: CancellationException) {
@@ -267,8 +478,8 @@ class DownloadedSource(
             }
 
         if (manga.thumbnail_url.isNullOrBlank()) {
-            ensureCoverFromChapters(mangaDir, completedChapters)?.let {
-                manga.thumbnail_url = it.uri.toString()
+            ensureCoverFromChapters(manga.url, completedChapters)?.let {
+                manga.thumbnail_url = it
             }
         }
 
@@ -324,59 +535,18 @@ class DownloadedSource(
             .firstOrNull { ImageUtil.isImage(it.name) { it.openInputStream() } }
     }
 
-    private fun ensureCoverFromChapters(mangaDir: UniFile, completedChapters: List<UniFile>): UniFile? {
+    private fun ensureCoverFromChapters(mangaUrl: String, completedChapters: List<UniFile>): String? {
+        val internalCover = indexCache.internalCoverFileFor(mangaUrl)
+        if (internalCover.exists() && internalCover.length() > 0L) {
+            return Uri.fromFile(internalCover).toString()
+        }
         val firstChapter = completedChapters
             .sortedWith { f1, f2 ->
                 f1.name.orEmpty().compareToCaseInsensitiveNaturalOrder(f2.name.orEmpty())
             }
             .firstOrNull()
             ?: return null
-
-        return try {
-            when (val format = Format.valueOf(firstChapter)) {
-                is Format.Directory -> {
-                    val entry = format.file.listFiles()
-                        ?.sortedWith { f1, f2 ->
-                            f1.name.orEmpty().compareToCaseInsensitiveNaturalOrder(f2.name.orEmpty())
-                        }
-                        ?.find { !it.isDirectory && ImageUtil.isImage(it.name) { it.openInputStream() } }
-                    entry?.let { writeCoverFile(mangaDir, it.openInputStream()) }
-                }
-                is Format.Archive -> {
-                    format.file.archiveReader(context).use { reader ->
-                        val entry = reader.useEntries { entries ->
-                            entries
-                                .sortedWith { f1, f2 -> f1.name.compareToCaseInsensitiveNaturalOrder(f2.name) }
-                                .find { it.isFile && ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! } }
-                        }
-                        entry?.let { writeCoverFile(mangaDir, reader.getInputStream(it.name)!!) }
-                    }
-                }
-                is Format.Epub -> {
-                    format.file.epubReader(context).use { epub ->
-                        val entry = epub.getImagesFromPages().firstOrNull()
-                        entry?.let { writeCoverFile(mangaDir, epub.getInputStream(it)!!) }
-                    }
-                }
-            }
-        } catch (e: Throwable) {
-            logcat(LogPriority.WARN, e) { "Error extracting cover for downloaded manga in ${mangaDir.name}" }
-            null
-        }
-    }
-
-    private fun writeCoverFile(mangaDir: UniFile, inputStream: InputStream): UniFile? {
-        val targetFile = mangaDir.createFile(DEFAULT_COVER_NAME) ?: run {
-            inputStream.close()
-            return null
-        }
-        inputStream.use { input ->
-            targetFile.openOutputStream().use { output ->
-                val _ = input.copyTo(output)
-            }
-        }
-        DiskUtil.createNoMediaFile(mangaDir, context)
-        return targetFile
+        return extractCoverToInternalFile(firstChapter, internalCover)
     }
 
     private fun <T> getComicInfoForChapter(chapter: UniFile, block: (InputStream) -> T): T? {
@@ -385,26 +555,6 @@ class DownloadedSource(
         } else {
             chapter.archiveReader(context).use { reader ->
                 reader.getInputStream(COMIC_INFO_FILE)?.use(block)
-            }
-        }
-    }
-
-    private fun copyComicInfoFileFromChapters(chapters: List<UniFile>, folder: UniFile): UniFile? {
-        for (chapter in chapters) {
-            val file = getComicInfoForChapter(chapter) f@{ stream ->
-                return@f copyComicInfoFile(stream, folder)
-            }
-            if (file != null) return file
-        }
-        return null
-    }
-
-    private fun copyComicInfoFile(comicInfoFileStream: InputStream, folder: UniFile): UniFile? {
-        return folder.createFile(COMIC_INFO_FILE)?.apply {
-            openOutputStream().use { outputStream ->
-                comicInfoFileStream.use {
-                    val _ = it.copyTo(outputStream)
-                }
             }
         }
     }
@@ -441,7 +591,6 @@ class DownloadedSource(
 
     companion object {
         const val ID = -100L
-        private const val DEFAULT_COVER_NAME = "cover.jpg"
         private const val TMP_DIR_SUFFIX = "_tmp"
     }
 }

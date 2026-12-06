@@ -33,12 +33,12 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.presentation.browse.BrowseSourceContent
 import eu.kanade.presentation.browse.MissingSourceScreen
 import eu.kanade.presentation.browse.components.BrowseSourceToolbar
-import eu.kanade.presentation.browse.components.DeleteDownloadedMangaDialog
 import eu.kanade.presentation.browse.components.RemoveMangaDialog
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceViewModel.Listing
+import eu.kanade.tachiyomi.ui.browse.source.downloaded.DownloadedBrowseScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import mihon.core.navigation.CategoryRoute
@@ -55,7 +55,6 @@ import mihon.icons.materialsymbols.rounded.Verified
 import mihon.icons.materialsymbols.roundedfilled.Favorite
 import mihon.presentation.core.util.collectAsLazyPagingItems
 import tachiyomi.core.common.Constants
-import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.model.StubSource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -70,6 +69,11 @@ fun BrowseSourceScreen(
     sourceId: Long,
     listingQuery: String?,
 ) {
+    if (sourceId == DownloadedSource.ID) {
+        DownloadedBrowseScreen(initialQuery = listingQuery)
+        return
+    }
+
     val viewModel =
         assistedMetroViewModel<BrowseSourceViewModel, BrowseSourceViewModel.Factory> {
             create(sourceId = sourceId, listingQuery = listingQuery)
@@ -77,7 +81,6 @@ fun BrowseSourceScreen(
     val state by viewModel.state.collectAsState()
     val fetchingDownloadIds by viewModel.fetchingDownloadIds.collectAsState()
     val queuedDownloadIds by viewModel.queuedDownloadIds.collectAsState()
-    val isScanningDownloads by viewModel.isScanningDownloads.collectAsState()
 
     val navigator = LocalNavigator.current
     val setAssistUrl = LocalAssistUrl.current
@@ -131,15 +134,6 @@ fun BrowseSourceScreen(
         }
     }
 
-    LaunchedEffect(source) {
-        if (source is DownloadedSource) {
-            viewModel.downloadedSourceEvents.collect { message ->
-                snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(message)
-            }
-        }
-    }
-
     Scaffold(
         topBar = {
             Column(
@@ -158,13 +152,6 @@ fun BrowseSourceScreen(
                     onHelpClick = onHelpClick,
                     onSettingsClick = { navigator.push(SourcePreferencesRoute(sourceId)) },
                     onSearch = viewModel::search,
-                    isScanningDownloads = isScanningDownloads,
-                    onScanDownloadsIncremental = viewModel::scanDownloadsIncremental
-                        .takeIf { source is DownloadedSource },
-                    onScanDownloadsFull = viewModel::scanDownloadsFull
-                        .takeIf { source is DownloadedSource },
-                    onShowDownloadsCacheInfo = viewModel::showDownloadsCacheInfo
-                        .takeIf { source is DownloadedSource },
                 )
 
                 Row(
@@ -249,11 +236,6 @@ fun BrowseSourceScreen(
             onMangaDownloadClick = viewModel::downloadAllChapters.takeIf { source is HttpSource },
             fetchingDownloadIds = fetchingDownloadIds,
             queuedDownloadIds = queuedDownloadIds,
-            onMangaDeleteClick = { manga: Manga ->
-                viewModel.setDialog(BrowseSourceViewModel.Dialog.DeleteDownloadedManga(manga))
-            }.takeIf { source is DownloadedSource },
-            onDownloadedSourceRescanClick = viewModel::scanDownloadsFull
-                .takeIf { source is DownloadedSource },
             onMangaLongClick = { manga ->
                 scope.launch(Dispatchers.IO) {
                     val duplicates = viewModel.getDuplicateLibraryManga(manga)
@@ -318,13 +300,6 @@ fun BrowseSourceScreen(
                     viewModel.changeMangaFavorite(dialog.manga)
                     viewModel.moveMangaToCategories(dialog.manga, include)
                 },
-            )
-        }
-        is BrowseSourceViewModel.Dialog.DeleteDownloadedManga -> {
-            DeleteDownloadedMangaDialog(
-                manga = dialog.manga,
-                onDismissRequest = onDismissRequest,
-                onConfirm = { viewModel.deleteDownloadedManga(dialog.manga) },
             )
         }
         else -> {}

@@ -7,18 +7,86 @@
     <string name="cover_download_no_chapters">未找到《%1$s》的可用章节</string>
     <string name="cover_download_source_unavailable">该图源不可用或不支持下载</string>
     <string name="cover_download_failed">下载《%1$s》失败：%2$s</string>
+
     <string name="downloaded_source_empty">暂无已下载漫画</string>
+    <string name="downloaded_source_empty_with_path">未找到已下载漫画\n当前扫描路径：%1$s</string>
+    <string name="downloaded_source_filter_empty">当前筛选条件下没有匹配的漫画</string>
+    <string name="downloaded_source_close">关闭</string>
+
+    <string name="downloaded_source_subtitle_total">共 %1$d 本</string>
+    <string name="downloaded_source_subtitle_filtered">显示 %1$d / 共 %2$d 本</string>
+    <string name="downloaded_source_chapter_badge">%1$d话</string>
+    <string name="downloaded_source_badge_completed">已读完</string>
+
+    <string name="downloaded_source_filter_all_count">全部 (%1$d)</string>
+    <string name="downloaded_source_read_all">全部</string>
+    <string name="downloaded_source_read_unread">未读</string>
+    <string name="downloaded_source_read_reading">阅读中</string>
+    <string name="downloaded_source_read_completed">已读完</string>
+
+    <string name="downloaded_source_sort_date">下载时间</string>
+    <string name="downloaded_source_sort_title">标题</string>
+    <string name="downloaded_source_sort_size">占用体积</string>
+    <string name="downloaded_source_sort_chapters">章节数</string>
+
+    <string name="downloaded_source_random_pick">随机看一本</string>
+    <string name="downloaded_source_random_empty">当前列表没有可随机抽取的漫画</string>
+
+    <string name="downloaded_source_scan_incremental">增量扫描（按水位线）</string>
+    <string name="downloaded_source_scan_incremental_short">增量扫描</string>
+    <string name="downloaded_source_scan_full">全量遍历下载目录</string>
+    <string name="downloaded_source_storage_analysis">空间分析（计算占用体积）</string>
+    <string name="downloaded_source_storage_analysis_short">空间分析</string>
+    <string name="downloaded_source_batch_select">批量多选删除</string>
+    <string name="downloaded_source_find_duplicates">查找疑似重复漫画</string>
+    <string name="downloaded_source_cleanup_tmp">清理残留临时文件 (*_tmp / 空目录)</string>
+    <string name="downloaded_source_cache_info">查看缓存与水位线详情</string>
+    <string name="downloaded_source_stop_task">停止</string>
+
+    <string name="downloaded_source_scanning">已在后台开始遍历下载文件夹…</string>
+    <string name="downloaded_source_task_already_running">已有后台扫描或空间分析任务正在运行</string>
+    <string name="downloaded_source_progress_discovering">正在快速检索漫画目录结构…</string>
+    <string name="downloaded_source_progress_scan">正在遍历 %1$d / %2$d（水位线跳过 %3$d）</string>
+    <string name="downloaded_source_progress_covers">后台补齐压缩包封面 %1$d / %2$d…</string>
+    <string name="downloaded_source_progress_storage_preparing">正在准备空间分析…</string>
+    <string name="downloaded_source_progress_storage">空间分析中 %1$d / %2$d…</string>
+    <string name="downloaded_source_scan_incremental_done">增量扫描完成：新增 %1$d、更新 %2$d、移除 %3$d、跳过 %4$d（共 %5$d 本）</string>
+    <string name="downloaded_source_scan_full_done">全量遍历完成：共索引 %1$d 本已下载漫画</string>
+    <string name="downloaded_source_scan_stopped">已停止遍历：当前已缓存 %1$d 本（下次可继续）</string>
+    <string name="downloaded_source_scan_error">执行失败：%1$s</string>
+    <string name="downloaded_source_storage_analysis_done">空间分析完成：已统计 %1$d 本，合计 %2$s</string>
+    <string name="downloaded_source_storage_analysis_stopped">已停止空间分析：已统计 %1$d 本，合计 %2$s</string>
+
+    <string name="downloaded_source_selected_count">已选 %1$d 本</string>
+    <string name="downloaded_source_selected_size">约 %1$s</string>
+    <string name="downloaded_source_select_all">全选当前列表</string>
+    <string name="downloaded_source_select_completed">一键勾选已读完</string>
+
     <string name="downloaded_source_delete_action">删除本地下载</string>
     <string name="downloaded_source_delete_title">删除已下载漫画？</string>
     <string name="downloaded_source_delete_message">确定删除《%1$s》在下载文件夹中的全部已下载章节吗？此操作不可恢复。</string>
+    <string name="downloaded_source_batch_delete_title">批量删除 %1$d 本已下载漫画？</string>
+    <string name="downloaded_source_batch_delete_message">确定删除所选 %1$d 本漫画在下载文件夹中的全部本地文件吗？此操作不可恢复。</string>
+    <string name="downloaded_source_batch_delete_message_with_size">确定删除所选 %1$d 本漫画（预计释放 %2$s）的全部本地文件吗？此操作不可恢复。</string>
+    <string name="downloaded_source_delete_clear_history">同时清除「已下载漫画」的阅读历史与已读进度</string>
     <string name="downloaded_source_deleted">已删除《%1$s》的本地下载文件</string>
+    <string name="downloaded_source_batch_deleted">已批量删除 %1$d 本本地下载漫画</string>
     <string name="downloaded_source_delete_failed">删除《%1$s》失败</string>
-    <string name="downloaded_source_scan_incremental">增量扫描（按水位线）</string>
-    <string name="downloaded_source_scan_full">全量遍历下载目录</string>
-    <string name="downloaded_source_cache_info">查看缓存与水位线</string>
-    <string name="downloaded_source_scanning">正在遍历下载文件夹…</string>
-    <string name="downloaded_source_scan_incremental_done">增量扫描完成：新增 %1$d、更新 %2$d、移除 %3$d、水位线跳过 %4$d（共 %5$d 本）</string>
-    <string name="downloaded_source_scan_full_done">全量遍历完成：共索引 %1$d 本已下载漫画</string>
-    <string name="downloaded_source_cache_status_msg">当前缓存：%1$d 本｜水位线：%2$s</string>
+
+    <string name="downloaded_source_duplicates_title">疑似重复漫画（共 %1$d 组）</string>
+    <string name="downloaded_source_duplicates_empty">暂未在已下载漫画中发现疑似重复标题。</string>
+
+    <string name="downloaded_source_cleanup_scanning">正在检索残留 *_tmp 文件与空目录…</string>
+    <string name="downloaded_source_cleanup_empty">未发现残留的 *_tmp 临时文件或空目录。</string>
+    <string name="downloaded_source_cleanup_summary">共发现 %1$d 项残留（预计可释放 %2$s）</string>
+    <string name="downloaded_source_cleanup_tag_empty">空目录</string>
+    <string name="downloaded_source_cleanup_action">立即清理</string>
+    <string name="downloaded_source_cleanup_done">已清理 %1$d 项残留（释放 %2$s）</string>
+
+    <string name="downloaded_source_info_path">下载目录：%1$s</string>
+    <string name="downloaded_source_info_count">已索引漫画：%1$d 本</string>
+    <string name="downloaded_source_info_size">已统计占用：%1$s（已分析 %2$d / %3$d 本）</string>
+    <string name="downloaded_source_info_size_not_analyzed">占用体积：尚未统计（可在右上角菜单手动触发「空间分析」）</string>
+    <string name="downloaded_source_info_watermark">水位线：%1$s</string>
     <string name="downloaded_source_watermark_none">尚未扫描</string>
 </resources>

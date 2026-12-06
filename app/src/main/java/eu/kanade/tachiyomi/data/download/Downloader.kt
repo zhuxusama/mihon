@@ -66,6 +66,7 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.i18n.MR
+import tachiyomi.source.local.DownloadedSource
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
@@ -90,6 +91,7 @@ class Downloader(
     private val getTracks: GetTracks,
     private val store: DownloadStore,
     private val notifier: DownloadNotifier,
+    private val downloadedSource: DownloadedSource,
 ) {
     /**
      * Queue where active downloads are kept.
@@ -440,6 +442,11 @@ class Downloader(
         if (mangaDir.findFile("$chapterDirname.cbz") != null || mangaDir.findFile(chapterDirname) != null) {
             mangaDir.findFile(chapterDirname + TMP_DIR_SUFFIX)?.delete()
             cache.addChapter(chapterDirname, mangaDir, download.manga)
+            val sourceDirName = provider.getSourceDirName(download.source)
+            val mangaDirName = provider.getMangaDirName(download.manga.title)
+            scope.launch(Dispatchers.IO) {
+                downloadedSource.upsertSingleManga(sourceDirName, mangaDirName)
+            }
             download.status = Download.State.DOWNLOADED
             return
         }
@@ -507,6 +514,11 @@ class Downloader(
                 tmpDir.renameTo(chapterDirname)
             }
             cache.addChapter(chapterDirname, mangaDir, download.manga)
+            val sourceDirName = provider.getSourceDirName(download.source)
+            val mangaDirName = provider.getMangaDirName(download.manga.title)
+            scope.launch(Dispatchers.IO) {
+                downloadedSource.upsertSingleManga(sourceDirName, mangaDirName)
+            }
 
             DiskUtil.createNoMediaFile(tmpDir, context)
 

@@ -29,7 +29,6 @@ fun BrowseSourceComfortableGrid(
     onMangaDownloadClick: ((Manga) -> Unit)? = null,
     fetchingDownloadIds: Set<Long> = emptySet(),
     queuedDownloadIds: Set<Long> = emptySet(),
-    onMangaDeleteClick: ((Manga) -> Unit)? = null,
 ) {
     LazyVerticalGrid(
         columns = columns,
@@ -56,7 +55,6 @@ fun BrowseSourceComfortableGrid(
                 onLongClick = { onMangaLongClick(manga) },
                 onClickDownload = onMangaDownloadClick?.let { { it(manga) } },
                 coverDownloadState = downloadState,
-                onClickDelete = onMangaDeleteClick?.let { { it(manga) } },
             )
         }
 
@@ -75,7 +73,6 @@ private fun BrowseSourceComfortableGridItem(
     onLongClick: () -> Unit = onClick,
     onClickDownload: (() -> Unit)? = null,
     coverDownloadState: CoverDownloadState = CoverDownloadState.Idle,
-    onClickDelete: (() -> Unit)? = null,
 ) {
     MangaComfortableGridItem(
         title = manga.title,
@@ -94,6 +91,5 @@ private fun BrowseSourceComfortableGridItem(
         onClick = onClick,
         onClickDownload = onClickDownload,
         coverDownloadState = coverDownloadState,
-        onClickDelete = onClickDelete,
     )
 }

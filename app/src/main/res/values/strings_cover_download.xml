@@ -7,18 +7,86 @@
     <string name="cover_download_no_chapters">No chapters found for %1$s</string>
     <string name="cover_download_source_unavailable">Source is unavailable for download</string>
     <string name="cover_download_failed">Failed to queue %1$s: %2$s</string>
+
     <string name="downloaded_source_empty">No downloaded manga yet</string>
+    <string name="downloaded_source_empty_with_path">No downloaded manga found\nCurrent folder: %1$s</string>
+    <string name="downloaded_source_filter_empty">No downloaded manga match the current filters</string>
+    <string name="downloaded_source_close">Close</string>
+
+    <string name="downloaded_source_subtitle_total">%1$d manga</string>
+    <string name="downloaded_source_subtitle_filtered">%1$d / %2$d manga</string>
+    <string name="downloaded_source_chapter_badge">%1$d ch</string>
+    <string name="downloaded_source_badge_completed">Done</string>
+
+    <string name="downloaded_source_filter_all_count">All (%1$d)</string>
+    <string name="downloaded_source_read_all">All</string>
+    <string name="downloaded_source_read_unread">Unread</string>
+    <string name="downloaded_source_read_reading">Reading</string>
+    <string name="downloaded_source_read_completed">Completed</string>
+
+    <string name="downloaded_source_sort_date">Date</string>
+    <string name="downloaded_source_sort_title">Title</string>
+    <string name="downloaded_source_sort_size">Size</string>
+    <string name="downloaded_source_sort_chapters">Chapters</string>
+
+    <string name="downloaded_source_random_pick">Pick random</string>
+    <string name="downloaded_source_random_empty">No manga available to pick from</string>
+
+    <string name="downloaded_source_scan_incremental">Incremental scan (watermark)</string>
+    <string name="downloaded_source_scan_incremental_short">Incremental</string>
+    <string name="downloaded_source_scan_full">Full rescan downloads folder</string>
+    <string name="downloaded_source_storage_analysis">Storage analysis (compute sizes)</string>
+    <string name="downloaded_source_storage_analysis_short">Analyze size</string>
+    <string name="downloaded_source_batch_select">Multi-select delete</string>
+    <string name="downloaded_source_find_duplicates">Find possible duplicates</string>
+    <string name="downloaded_source_cleanup_tmp">Clean residual *_tmp &amp; empty folders</string>
+    <string name="downloaded_source_cache_info">Cache &amp; watermark details</string>
+    <string name="downloaded_source_stop_task">Stop</string>
+
+    <string name="downloaded_source_scanning">Scanning downloads folder in background…</string>
+    <string name="downloaded_source_task_already_running">A background scan or analysis task is already running</string>
+    <string name="downloaded_source_progress_discovering">Discovering manga folders…</string>
+    <string name="downloaded_source_progress_scan">Scanning %1$d / %2$d (skipped %3$d)</string>
+    <string name="downloaded_source_progress_covers">Loading archive covers %1$d / %2$d…</string>
+    <string name="downloaded_source_progress_storage_preparing">Preparing storage analysis…</string>
+    <string name="downloaded_source_progress_storage">Analyzing size %1$d / %2$d…</string>
+    <string name="downloaded_source_scan_incremental_done">Watermark scan done: +%1$d new, %2$d updated, -%3$d removed, %4$d skipped (total %5$d)</string>
+    <string name="downloaded_source_scan_full_done">Full scan done: indexed %1$d downloaded manga</string>
+    <string name="downloaded_source_scan_stopped">Scan stopped: %1$d manga cached so far</string>
+    <string name="downloaded_source_scan_error">Operation failed: %1$s</string>
+    <string name="downloaded_source_storage_analysis_done">Storage analysis done: %1$d analyzed, total %2$s</string>
+    <string name="downloaded_source_storage_analysis_stopped">Storage analysis stopped: %1$d analyzed, total %2$s</string>
+
+    <string name="downloaded_source_selected_count">%1$d selected</string>
+    <string name="downloaded_source_selected_size">~%1$s</string>
+    <string name="downloaded_source_select_all">Select all visible</string>
+    <string name="downloaded_source_select_completed">Select completed</string>
+
     <string name="downloaded_source_delete_action">Delete downloaded files</string>
     <string name="downloaded_source_delete_title">Delete downloaded manga?</string>
     <string name="downloaded_source_delete_message">Delete all downloaded chapters of \"%1$s\" from the downloads folder? This cannot be undone.</string>
+    <string name="downloaded_source_batch_delete_title">Delete %1$d downloaded manga?</string>
+    <string name="downloaded_source_batch_delete_message">Delete all downloaded chapters of the %1$d selected manga from disk? This cannot be undone.</string>
+    <string name="downloaded_source_batch_delete_message_with_size">Delete all downloaded chapters of the %1$d selected manga (about %2$s)? This cannot be undone.</string>
+    <string name="downloaded_source_delete_clear_history">Also clear reading history &amp; progress in \"Downloaded manga\"</string>
     <string name="downloaded_source_deleted">Deleted downloaded files for \"%1$s\"</string>
+    <string name="downloaded_source_batch_deleted">Deleted %1$d downloaded manga</string>
     <string name="downloaded_source_delete_failed">Failed to delete \"%1$s\"</string>
-    <string name="downloaded_source_scan_incremental">Incremental scan (watermark)</string>
-    <string name="downloaded_source_scan_full">Full rescan downloads folder</string>
-    <string name="downloaded_source_cache_info">Cache &amp; watermark status</string>
-    <string name="downloaded_source_scanning">Scanning downloads folder…</string>
-    <string name="downloaded_source_scan_incremental_done">Watermark scan done: +%1$d new, %2$d updated, -%3$d removed, %4$d skipped (total %5$d)</string>
-    <string name="downloaded_source_scan_full_done">Full scan done: indexed %1$d downloaded manga</string>
-    <string name="downloaded_source_cache_status_msg">Cached: %1$d manga | Watermark: %2$s</string>
+
+    <string name="downloaded_source_duplicates_title">Possible duplicates (%1$d groups)</string>
+    <string name="downloaded_source_duplicates_empty">No duplicate titles found across downloaded sources.</string>
+
+    <string name="downloaded_source_cleanup_scanning">Scanning for residual *_tmp files and empty folders…</string>
+    <string name="downloaded_source_cleanup_empty">No residual *_tmp files or empty folders found.</string>
+    <string name="downloaded_source_cleanup_summary">Found %1$d residual items (reclaimable: %2$s)</string>
+    <string name="downloaded_source_cleanup_tag_empty">Empty</string>
+    <string name="downloaded_source_cleanup_action">Clean now</string>
+    <string name="downloaded_source_cleanup_done">Cleaned %1$d residual items (freed %2$s)</string>
+
+    <string name="downloaded_source_info_path">Downloads folder: %1$s</string>
+    <string name="downloaded_source_info_count">Indexed manga: %1$d</string>
+    <string name="downloaded_source_info_size">Analyzed size: %1$s (%2$d / %3$d analyzed)</string>
+    <string name="downloaded_source_info_size_not_analyzed">Storage size: not analyzed yet (run Storage analysis manually)</string>
+    <string name="downloaded_source_info_watermark">Watermark: %1$s</string>
     <string name="downloaded_source_watermark_none">Not scanned yet</string>
 </resources>

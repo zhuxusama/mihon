@@ -17,7 +17,6 @@ import eu.kanade.presentation.browse.components.BrowseSourceCompactGrid
 import eu.kanade.presentation.browse.components.BrowseSourceList
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.formattedMessage
-import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.source.Source
 import kotlinx.coroutines.flow.StateFlow
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -34,9 +33,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.EmptyScreenAction
 import tachiyomi.presentation.core.screens.LoadingScreen
-import tachiyomi.source.local.DownloadedSource
 import tachiyomi.source.local.LocalSource
-import androidx.compose.ui.res.stringResource as androidStringResource
 
 @Composable
 fun BrowseSourceContent(
@@ -54,8 +51,6 @@ fun BrowseSourceContent(
     onMangaDownloadClick: ((Manga) -> Unit)? = null,
     fetchingDownloadIds: Set<Long> = emptySet(),
     queuedDownloadIds: Set<Long> = emptySet(),
-    onMangaDeleteClick: ((Manga) -> Unit)? = null,
-    onDownloadedSourceRescanClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
 
@@ -90,7 +85,6 @@ fun BrowseSourceContent(
             modifier = Modifier.padding(contentPadding),
             message = when {
                 errorState is LoadState.Error -> getErrorMessage(errorState)
-                source is DownloadedSource -> androidStringResource(R.string.downloaded_source_empty)
                 else -> stringResource(MR.strings.no_results_found)
             },
             actions = when (source) {
@@ -100,15 +94,6 @@ fun BrowseSourceContent(
                         icon = MaterialSymbols.AutoMirroredRounded.Help,
                         onClick = onLocalSourceHelpClick,
                     ),
-                )
-                is DownloadedSource -> listOfNotNull(
-                    onDownloadedSourceRescanClick?.let { onClick ->
-                        EmptyScreenAction(
-                            stringRes = MR.strings.action_retry,
-                            icon = MaterialSymbols.Rounded.Refresh,
-                            onClick = onClick,
-                        )
-                    },
                 )
                 else -> listOf(
                     EmptyScreenAction(
@@ -144,7 +129,6 @@ fun BrowseSourceContent(
                 onMangaDownloadClick = onMangaDownloadClick,
                 fetchingDownloadIds = fetchingDownloadIds,
                 queuedDownloadIds = queuedDownloadIds,
-                onMangaDeleteClick = onMangaDeleteClick,
             )
         }
         LibraryDisplayMode.List -> {
@@ -156,7 +140,6 @@ fun BrowseSourceContent(
                 onMangaDownloadClick = onMangaDownloadClick,
                 fetchingDownloadIds = fetchingDownloadIds,
                 queuedDownloadIds = queuedDownloadIds,
-                onMangaDeleteClick = onMangaDeleteClick,
             )
         }
         LibraryDisplayMode.CompactGrid, LibraryDisplayMode.CoverOnlyGrid -> {
@@ -169,7 +152,6 @@ fun BrowseSourceContent(
                 onMangaDownloadClick = onMangaDownloadClick,
                 fetchingDownloadIds = fetchingDownloadIds,
                 queuedDownloadIds = queuedDownloadIds,
-                onMangaDeleteClick = onMangaDeleteClick,
             )
         }
     }
