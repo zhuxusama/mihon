@@ -257,7 +257,7 @@ class DownloadedSource(
             ?.takeIf { it.isDirectory }
     }
 
-    private fun getCompletedChapterFiles(files: List<UniFile>): List<UniFile> {
+    private fun getCompletedChapterFiles(files: Array<out UniFile>): List<UniFile> {
         return files
             .filterNot { file ->
                 val name = file.name.orEmpty()
