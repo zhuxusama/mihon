@@ -8,4 +8,17 @@
     <string name="cover_download_source_unavailable">Source is unavailable for download</string>
     <string name="cover_download_failed">Failed to queue %1$s: %2$s</string>
     <string name="downloaded_source_empty">No downloaded manga yet</string>
+    <string name="downloaded_source_delete_action">Delete downloaded files</string>
+    <string name="downloaded_source_delete_title">Delete downloaded manga?</string>
+    <string name="downloaded_source_delete_message">Delete all downloaded chapters of \"%1$s\" from the downloads folder? This cannot be undone.</string>
+    <string name="downloaded_source_deleted">Deleted downloaded files for \"%1$s\"</string>
+    <string name="downloaded_source_delete_failed">Failed to delete \"%1$s\"</string>
+    <string name="downloaded_source_scan_incremental">Incremental scan (watermark)</string>
+    <string name="downloaded_source_scan_full">Full rescan downloads folder</string>
+    <string name="downloaded_source_cache_info">Cache &amp; watermark status</string>
+    <string name="downloaded_source_scanning">Scanning downloads folder…</string>
+    <string name="downloaded_source_scan_incremental_done">Watermark scan done: +%1$d new, %2$d updated, -%3$d removed, %4$d skipped (total %5$d)</string>
+    <string name="downloaded_source_scan_full_done">Full scan done: indexed %1$d downloaded manga</string>
+    <string name="downloaded_source_cache_status_msg">Cached: %1$d manga | Watermark: %2$s</string>
+    <string name="downloaded_source_watermark_none">Not scanned yet</string>
 </resources>

@@ -127,8 +127,8 @@ jobs:
           path: dist/*.apk
 
       - name: Publish GitHub Release
-        if: (github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || github.event_name == 'schedule'
-        uses: softprops/action-gh-release@v2
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || github.event_name == 'schedule' || (github.event_name == 'push' && steps.signing.outputs.use_custom_signing == 'true')
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: Mihon Custom v${{ steps.meta.outputs.version }} (${{ steps.meta.outputs.tag }})
@@ -136,6 +136,7 @@ jobs:
             Custom Mihon build with:
             - One-tap full-manga cover download button (Browse Source & Library, without adding to library)
             - Built-in **Downloaded manga (已下载漫画)** local source reading directly from `downloads/`
+            - Persistent index cache + watermark incremental scan + manual full rescan + cover delete support
 
             Most modern Android phones should install the `arm64-v8a` APK; use `universal` if unsure.
           files: dist/*.apk

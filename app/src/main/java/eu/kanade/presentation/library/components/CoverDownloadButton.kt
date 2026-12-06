@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.R
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Check
+import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Download
 
 enum class CoverDownloadState {
@@ -86,6 +87,32 @@ internal fun CoverDownloadButton(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun CoverDeleteButton(
+    size: Dp,
+    iconSize: Dp,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
+        FilledIconButton(
+            onClick = onClick,
+            shape = MaterialTheme.shapes.small,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.9f),
+                contentColor = contentColorFor(MaterialTheme.colorScheme.errorContainer),
+            ),
+            modifier = Modifier.size(size),
+        ) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Delete,
+                contentDescription = stringResource(R.string.downloaded_source_delete_action),
+                modifier = Modifier.size(iconSize),
+            )
         }
     }
 }

@@ -35,16 +35,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.download.CoverQuickDownloadManager
+import mihon.domain.download.DownloadedSourceManager
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.mapAsCheckboxState
 import tachiyomi.domain.category.interactor.GetCategories
@@ -59,6 +62,7 @@ import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.MangaWithChapterCount
 import tachiyomi.domain.source.interactor.GetRemoteManga
 import tachiyomi.domain.source.service.SourceManager
+import tachiyomi.source.local.DownloadedSource
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
@@ -81,6 +85,7 @@ class BrowseSourceViewModel(
     private val updateManga: UpdateManga,
     private val addTracks: AddTracks,
     private val coverQuickDownloadManager: CoverQuickDownloadManager,
+    private val downloadedSourceManager: DownloadedSourceManager,
     getIncognitoState: GetIncognitoState,
 ) : ViewModel() {
 
@@ -100,12 +105,31 @@ class BrowseSourceViewModel(
     val queuedDownloadIds: StateFlow<Set<Long>> get() = coverQuickDownloadManager.queuedMangaIds
     val downloadEvents get() = coverQuickDownloadManager.events
 
+    val isScanningDownloads: StateFlow<Boolean> get() = downloadedSourceManager.isScanning
+    val downloadedSourceEvents get() = downloadedSourceManager.events
+
     fun downloadAllChapters(manga: Manga) {
         coverQuickDownloadManager.downloadAllChapters(
             manga = manga,
             screenTag = CoverQuickDownloadManager.SCREEN_BROWSE,
             refreshFromRemote = true,
         )
+    }
+
+    fun scanDownloadsIncremental() {
+        downloadedSourceManager.scanIncremental()
+    }
+
+    fun scanDownloadsFull() {
+        downloadedSourceManager.scanFull()
+    }
+
+    fun showDownloadsCacheInfo() {
+        downloadedSourceManager.showCacheStatus()
+    }
+
+    fun deleteDownloadedManga(manga: Manga) {
+        downloadedSourceManager.deleteManga(manga)
     }
 
     private val source: Source? get() = state.value.source
@@ -141,10 +165,18 @@ class BrowseSourceViewModel(
      * Flow of Pager flow tied to [State.listing]
      */
     private val hideInLibraryItems = sourcePreferences.hideInLibraryItems.get()
-    val mangaPagerFlowFlow = state.map { it.source to it.listing }
-        .filter { (source, _) -> source != null }
-        .map { (_, listing) -> listing }
-        .distinctUntilChanged()
+    private val downloadedRefreshFlow = if (sourceId == DownloadedSource.ID) {
+        downloadedSourceManager.refreshNonce
+    } else {
+        flowOf(0)
+    }
+    val mangaPagerFlowFlow = combine(
+        state.map { it.source to it.listing }
+            .filter { (source, _) -> source != null }
+            .map { (_, listing) -> listing }
+            .distinctUntilChanged(),
+        downloadedRefreshFlow,
+    ) { listing, _ -> listing }
         .map { listing ->
             Pager(PagingConfig(pageSize = 25)) {
                 getRemoteManga(sourceId, listing.query ?: "", listing.filters)
@@ -376,6 +408,7 @@ class BrowseSourceViewModel(
             val initialSelection: List<CheckboxState.State<Category>>,
         ) : Dialog
         data class Migrate(val target: Manga, val current: Manga) : Dialog
+        data class DeleteDownloadedManga(val manga: Manga) : Dialog
     }
 
     @Immutable

@@ -8,4 +8,17 @@
     <string name="cover_download_source_unavailable">該來源不可用或不支援下載</string>
     <string name="cover_download_failed">下載《%1$s》失敗：%2$s</string>
     <string name="downloaded_source_empty">尚無已下載漫畫</string>
+    <string name="downloaded_source_delete_action">刪除本機下載</string>
+    <string name="downloaded_source_delete_title">刪除已下載漫畫？</string>
+    <string name="downloaded_source_delete_message">確定刪除《%1$s》在下載資料夾中的全部已下載章節嗎？此操作無法復原。</string>
+    <string name="downloaded_source_deleted">已刪除《%1$s》的本機下載檔案</string>
+    <string name="downloaded_source_delete_failed">刪除《%1$s》失敗</string>
+    <string name="downloaded_source_scan_incremental">增量掃描（依水位線）</string>
+    <string name="downloaded_source_scan_full">全量遍歷下載資料夾</string>
+    <string name="downloaded_source_cache_info">檢視快取與水位線</string>
+    <string name="downloaded_source_scanning">正在遍歷下載資料夾…</string>
+    <string name="downloaded_source_scan_incremental_done">增量掃描完成：新增 %1$d、更新 %2$d、移除 %3$d、水位線略過 %4$d（共 %5$d 本）</string>
+    <string name="downloaded_source_scan_full_done">全量遍歷完成：共索引 %1$d 本已下載漫畫</string>
+    <string name="downloaded_source_cache_status_msg">目前快取：%1$d 本｜水位線：%2$s</string>
+    <string name="downloaded_source_watermark_none">尚未掃描</string>
 </resources>

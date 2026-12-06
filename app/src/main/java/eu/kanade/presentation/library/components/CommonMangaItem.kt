@@ -79,6 +79,7 @@ fun MangaCompactGridItem(
     onClickContinueReading: (() -> Unit)? = null,
     onClickDownload: (() -> Unit)? = null,
     coverDownloadState: CoverDownloadState = CoverDownloadState.Idle,
+    onClickDelete: (() -> Unit)? = null,
     coverAlpha: Float = 1f,
     coverBadgeStart: @Composable (RowScope.() -> Unit)? = null,
     coverBadgeEnd: @Composable (RowScope.() -> Unit)? = null,
@@ -106,12 +107,14 @@ fun MangaCompactGridItem(
                         onClickContinueReading = onClickContinueReading,
                         onClickDownload = onClickDownload,
                         coverDownloadState = coverDownloadState,
+                        onClickDelete = onClickDelete,
                     )
-                } else if (onClickDownload != null || onClickContinueReading != null) {
+                } else if (onClickDownload != null || onClickContinueReading != null || onClickDelete != null) {
                     CoverBottomActionButtons(
                         onClickDownload = onClickDownload,
                         coverDownloadState = coverDownloadState,
                         onClickContinueReading = onClickContinueReading,
+                        onClickDelete = onClickDelete,
                         modifier = Modifier
                             .padding(ContinueReadingButtonGridPadding)
                             .align(Alignment.BottomEnd),
@@ -131,6 +134,7 @@ private fun BoxScope.CoverTextOverlay(
     onClickContinueReading: (() -> Unit)? = null,
     onClickDownload: (() -> Unit)? = null,
     coverDownloadState: CoverDownloadState = CoverDownloadState.Idle,
+    onClickDelete: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier
@@ -163,7 +167,7 @@ private fun BoxScope.CoverTextOverlay(
             ),
             minLines = 1,
         )
-        if (onClickDownload != null || onClickContinueReading != null) {
+        if (onClickDownload != null || onClickContinueReading != null || onClickDelete != null) {
             Column(
                 modifier = Modifier.padding(
                     end = ContinueReadingButtonGridPadding,
@@ -177,6 +181,13 @@ private fun BoxScope.CoverTextOverlay(
                         size = ContinueReadingButtonSizeSmall,
                         iconSize = ContinueReadingButtonIconSizeSmall,
                         onClick = onClickDownload,
+                    )
+                }
+                if (onClickDelete != null) {
+                    CoverDeleteButton(
+                        size = ContinueReadingButtonSizeSmall,
+                        iconSize = ContinueReadingButtonIconSizeSmall,
+                        onClick = onClickDelete,
                     )
                 }
                 if (onClickContinueReading != null) {
@@ -208,6 +219,7 @@ fun MangaComfortableGridItem(
     onClickContinueReading: (() -> Unit)? = null,
     onClickDownload: (() -> Unit)? = null,
     coverDownloadState: CoverDownloadState = CoverDownloadState.Idle,
+    onClickDelete: (() -> Unit)? = null,
 ) {
     GridItemSelectable(
         isSelected = isSelected,
@@ -227,11 +239,12 @@ fun MangaComfortableGridItem(
                 badgesStart = coverBadgeStart,
                 badgesEnd = coverBadgeEnd,
                 content = {
-                    if (onClickDownload != null || onClickContinueReading != null) {
+                    if (onClickDownload != null || onClickContinueReading != null || onClickDelete != null) {
                         CoverBottomActionButtons(
                             onClickDownload = onClickDownload,
                             coverDownloadState = coverDownloadState,
                             onClickContinueReading = onClickContinueReading,
+                            onClickDelete = onClickDelete,
                             modifier = Modifier
                                 .padding(ContinueReadingButtonGridPadding)
                                 .align(Alignment.BottomEnd),
@@ -363,6 +376,7 @@ fun MangaListItem(
     onClickContinueReading: (() -> Unit)? = null,
     onClickDownload: (() -> Unit)? = null,
     coverDownloadState: CoverDownloadState = CoverDownloadState.Idle,
+    onClickDelete: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -400,6 +414,14 @@ fun MangaListItem(
                 modifier = Modifier.padding(start = ContinueReadingButtonListSpacing),
             )
         }
+        if (onClickDelete != null) {
+            CoverDeleteButton(
+                size = ContinueReadingButtonSizeSmall,
+                iconSize = ContinueReadingButtonIconSizeSmall,
+                onClick = onClickDelete,
+                modifier = Modifier.padding(start = ContinueReadingButtonListSpacing),
+            )
+        }
         if (onClickContinueReading != null) {
             ContinueReadingButton(
                 size = ContinueReadingButtonSizeSmall,
@@ -416,11 +438,12 @@ private fun CoverBottomActionButtons(
     onClickDownload: (() -> Unit)?,
     coverDownloadState: CoverDownloadState,
     onClickContinueReading: (() -> Unit)?,
+    onClickDelete: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val hasBoth = onClickDownload != null && onClickContinueReading != null
-    val size = if (hasBoth) ContinueReadingButtonSizeSmall else ContinueReadingButtonSizeLarge
-    val iconSize = if (hasBoth) ContinueReadingButtonIconSizeSmall else ContinueReadingButtonIconSizeLarge
+    val count = listOfNotNull(onClickDownload, onClickDelete, onClickContinueReading).size
+    val size = if (count > 1) ContinueReadingButtonSizeSmall else ContinueReadingButtonSizeLarge
+    val iconSize = if (count > 1) ContinueReadingButtonIconSizeSmall else ContinueReadingButtonIconSizeLarge
 
     Row(
         modifier = modifier,
@@ -432,6 +455,13 @@ private fun CoverBottomActionButtons(
                 size = size,
                 iconSize = iconSize,
                 onClick = onClickDownload,
+            )
+        }
+        if (onClickDelete != null) {
+            CoverDeleteButton(
+                size = size,
+                iconSize = iconSize,
+                onClick = onClickDelete,
             )
         }
         if (onClickContinueReading != null) {

@@ -8,4 +8,17 @@
     <string name="cover_download_source_unavailable">该图源不可用或不支持下载</string>
     <string name="cover_download_failed">下载《%1$s》失败：%2$s</string>
     <string name="downloaded_source_empty">暂无已下载漫画</string>
+    <string name="downloaded_source_delete_action">删除本地下载</string>
+    <string name="downloaded_source_delete_title">删除已下载漫画？</string>
+    <string name="downloaded_source_delete_message">确定删除《%1$s》在下载文件夹中的全部已下载章节吗？此操作不可恢复。</string>
+    <string name="downloaded_source_deleted">已删除《%1$s》的本地下载文件</string>
+    <string name="downloaded_source_delete_failed">删除《%1$s》失败</string>
+    <string name="downloaded_source_scan_incremental">增量扫描（按水位线）</string>
+    <string name="downloaded_source_scan_full">全量遍历下载目录</string>
+    <string name="downloaded_source_cache_info">查看缓存与水位线</string>
+    <string name="downloaded_source_scanning">正在遍历下载文件夹…</string>
+    <string name="downloaded_source_scan_incremental_done">增量扫描完成：新增 %1$d、更新 %2$d、移除 %3$d、水位线跳过 %4$d（共 %5$d 本）</string>
+    <string name="downloaded_source_scan_full_done">全量遍历完成：共索引 %1$d 本已下载漫画</string>
+    <string name="downloaded_source_cache_status_msg">当前缓存：%1$d 本｜水位线：%2$s</string>
+    <string name="downloaded_source_watermark_none">尚未扫描</string>
 </resources>

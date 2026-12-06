@@ -25,6 +25,7 @@ fun BrowseSourceList(
     onMangaDownloadClick: ((Manga) -> Unit)? = null,
     fetchingDownloadIds: Set<Long> = emptySet(),
     queuedDownloadIds: Set<Long> = emptySet(),
+    onMangaDeleteClick: ((Manga) -> Unit)? = null,
 ) {
     LazyColumn(
         contentPadding = contentPadding + PaddingValues(vertical = 8.dp),
@@ -48,6 +49,7 @@ fun BrowseSourceList(
                 onLongClick = { onMangaLongClick(manga) },
                 onClickDownload = onMangaDownloadClick?.let { { it(manga) } },
                 coverDownloadState = downloadState,
+                onClickDelete = onMangaDeleteClick?.let { { it(manga) } },
             )
         }
 
@@ -66,6 +68,7 @@ private fun BrowseSourceListItem(
     onLongClick: () -> Unit = onClick,
     onClickDownload: (() -> Unit)? = null,
     coverDownloadState: CoverDownloadState = CoverDownloadState.Idle,
+    onClickDelete: (() -> Unit)? = null,
 ) {
     MangaListItem(
         title = manga.title,
@@ -84,5 +87,6 @@ private fun BrowseSourceListItem(
         onClick = onClick,
         onClickDownload = onClickDownload,
         coverDownloadState = coverDownloadState,
+        onClickDelete = onClickDelete,
     )
 }

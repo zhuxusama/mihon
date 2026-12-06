@@ -54,6 +54,8 @@ fun BrowseSourceContent(
     onMangaDownloadClick: ((Manga) -> Unit)? = null,
     fetchingDownloadIds: Set<Long> = emptySet(),
     queuedDownloadIds: Set<Long> = emptySet(),
+    onMangaDeleteClick: ((Manga) -> Unit)? = null,
+    onDownloadedSourceRescanClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
 
@@ -99,7 +101,15 @@ fun BrowseSourceContent(
                         onClick = onLocalSourceHelpClick,
                     ),
                 )
-                is DownloadedSource -> emptyList()
+                is DownloadedSource -> listOfNotNull(
+                    onDownloadedSourceRescanClick?.let { onClick ->
+                        EmptyScreenAction(
+                            stringRes = MR.strings.action_retry,
+                            icon = MaterialSymbols.Rounded.Refresh,
+                            onClick = onClick,
+                        )
+                    },
+                )
                 else -> listOf(
                     EmptyScreenAction(
                         stringRes = MR.strings.action_retry,
@@ -134,6 +144,7 @@ fun BrowseSourceContent(
                 onMangaDownloadClick = onMangaDownloadClick,
                 fetchingDownloadIds = fetchingDownloadIds,
                 queuedDownloadIds = queuedDownloadIds,
+                onMangaDeleteClick = onMangaDeleteClick,
             )
         }
         LibraryDisplayMode.List -> {
@@ -145,6 +156,7 @@ fun BrowseSourceContent(
                 onMangaDownloadClick = onMangaDownloadClick,
                 fetchingDownloadIds = fetchingDownloadIds,
                 queuedDownloadIds = queuedDownloadIds,
+                onMangaDeleteClick = onMangaDeleteClick,
             )
         }
         LibraryDisplayMode.CompactGrid, LibraryDisplayMode.CoverOnlyGrid -> {
@@ -157,6 +169,7 @@ fun BrowseSourceContent(
                 onMangaDownloadClick = onMangaDownloadClick,
                 fetchingDownloadIds = fetchingDownloadIds,
                 queuedDownloadIds = queuedDownloadIds,
+                onMangaDeleteClick = onMangaDeleteClick,
             )
         }
     }
