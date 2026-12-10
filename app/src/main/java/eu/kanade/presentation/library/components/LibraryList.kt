@@ -46,13 +46,13 @@ internal fun LibraryList(
             contentType = { "library_list_item" },
         ) { libraryItem ->
             val manga = libraryItem.libraryManga.manga
+            val totalChapters = libraryItem.libraryManga.totalChapters
+            val isFullyDownloaded = libraryItem.downloadCount > 0 &&
+                (totalChapters <= 0L || libraryItem.downloadCount >= totalChapters)
             val downloadState = when {
                 manga.id in fetchingDownloadIds -> CoverDownloadState.Fetching
                 manga.id in queuedDownloadIds -> CoverDownloadState.Queued
-                libraryItem.libraryManga.totalChapters > 0 &&
-                    libraryItem.downloadCount >= libraryItem.libraryManga.totalChapters -> {
-                    CoverDownloadState.Downloaded
-                }
+                isFullyDownloaded -> CoverDownloadState.Downloaded
                 else -> CoverDownloadState.Idle
             }
             MangaListItem(

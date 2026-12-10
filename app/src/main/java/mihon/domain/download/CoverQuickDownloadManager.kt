@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
+import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.network.await
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.util.storage.DiskUtil
@@ -61,7 +62,11 @@ class CoverQuickDownloadManager(
     val fetchingMangaIds: StateFlow<Set<Long>> = _fetchingMangaIds.asStateFlow()
 
     val queuedMangaIds: StateFlow<Set<Long>> = downloadManager.queueState
-        .map { queue -> queue.mapTo(HashSet()) { it.manga.id } }
+        .map { queue ->
+            queue.asSequence()
+                .filter { it.status != Download.State.DOWNLOADED }
+                .mapTo(HashSet()) { it.manga.id }
+        }
         .stateIn(appScope, SharingStarted.Eagerly, emptySet())
 
     private val _events = MutableSharedFlow<Event>(extraBufferCapacity = 16)

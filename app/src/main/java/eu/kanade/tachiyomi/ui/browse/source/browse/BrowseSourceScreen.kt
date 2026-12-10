@@ -81,6 +81,7 @@ fun BrowseSourceScreen(
     val state by viewModel.state.collectAsState()
     val fetchingDownloadIds by viewModel.fetchingDownloadIds.collectAsState()
     val queuedDownloadIds by viewModel.queuedDownloadIds.collectAsState()
+    val downloadedLookup by viewModel.downloadedLookup.collectAsState()
 
     val navigator = LocalNavigator.current
     val setAssistUrl = LocalAssistUrl.current
@@ -236,6 +237,7 @@ fun BrowseSourceScreen(
             onMangaDownloadClick = viewModel::downloadAllChapters.takeIf { source is HttpSource },
             fetchingDownloadIds = fetchingDownloadIds,
             queuedDownloadIds = queuedDownloadIds,
+            downloadedLookup = downloadedLookup,
             onMangaLongClick = { manga ->
                 scope.launch(Dispatchers.IO) {
                     val duplicates = viewModel.getDuplicateLibraryManga(manga)

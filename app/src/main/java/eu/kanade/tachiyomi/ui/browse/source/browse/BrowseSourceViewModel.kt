@@ -26,6 +26,8 @@ import eu.kanade.domain.source.interactor.GetIncognitoState
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.interactor.AddTracks
 import eu.kanade.tachiyomi.data.cache.CoverCache
+import eu.kanade.tachiyomi.data.download.DownloadCache
+import eu.kanade.tachiyomi.data.download.DownloadProvider
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.util.removeCovers
@@ -35,16 +37,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.download.CoverQuickDownloadManager
+import mihon.domain.download.DownloadedSourceManager
+import mihon.domain.download.SourceDownloadedLookup
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.mapAsCheckboxState
 import tachiyomi.domain.category.interactor.GetCategories
@@ -59,6 +65,7 @@ import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.MangaWithChapterCount
 import tachiyomi.domain.source.interactor.GetRemoteManga
 import tachiyomi.domain.source.service.SourceManager
+import tachiyomi.source.local.isLocal
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
@@ -81,6 +88,9 @@ class BrowseSourceViewModel(
     private val updateManga: UpdateManga,
     private val addTracks: AddTracks,
     private val coverQuickDownloadManager: CoverQuickDownloadManager,
+    private val downloadProvider: DownloadProvider,
+    private val downloadCache: DownloadCache,
+    private val downloadedSourceManager: DownloadedSourceManager,
     getIncognitoState: GetIncognitoState,
 ) : ViewModel() {
 
@@ -100,6 +110,38 @@ class BrowseSourceViewModel(
     val queuedDownloadIds: StateFlow<Set<Long>> get() = coverQuickDownloadManager.queuedMangaIds
     val downloadEvents get() = coverQuickDownloadManager.events
 
+    val downloadedLookup: StateFlow<SourceDownloadedLookup> = combine(
+        state.map { it.source }.distinctUntilChanged(),
+        downloadedSourceManager.snapshotFlow,
+        downloadCache.changes,
+    ) { currentSource, snapshot, _ ->
+        if (currentSource == null || currentSource.isLocal()) {
+            SourceDownloadedLookup.Empty
+        } else {
+            val sourceDirName = downloadProvider.getSourceDirName(currentSource)
+            val byDir = HashMap<String, Int>()
+            val byTitle = HashMap<String, Int>()
+            snapshot.entries.forEach { entry ->
+                if (entry.sourceDirName.equals(sourceDirName, ignoreCase = true) && entry.chapterCount > 0) {
+                    val dirKey = entry.mangaDirName.lowercase()
+                    byDir[dirKey] = maxOf(byDir[dirKey] ?: 0, entry.chapterCount)
+                    val titleKey = entry.title.trim().lowercase()
+                    byTitle[titleKey] = maxOf(byTitle[titleKey] ?: 0, entry.chapterCount)
+                }
+            }
+            downloadCache.getCachedMangaChapterCounts(currentSource.id).forEach { (dirKey, count) ->
+                byDir[dirKey] = maxOf(byDir[dirKey] ?: 0, count)
+            }
+            SourceDownloadedLookup(
+                byDirName = byDir,
+                byTitle = byTitle,
+                disallowNonAscii = libraryPreferences.disallowNonAsciiFilenames.get(),
+            )
+        }
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), SourceDownloadedLookup.Empty)
+
     fun downloadAllChapters(manga: Manga) {
         coverQuickDownloadManager.downloadAllChapters(
             manga = manga,
@@ -111,6 +153,8 @@ class BrowseSourceViewModel(
     private val source: Source? get() = state.value.source
 
     init {
+        downloadedSourceManager.ensureCacheLoadedOnly()
+
         viewModelScope.launch(Dispatchers.IO) {
             val source = sourceManager.getOrStub(sourceId)
 

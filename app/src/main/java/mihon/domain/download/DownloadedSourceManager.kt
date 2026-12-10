@@ -2,6 +2,7 @@ package mihon.domain.download
 
 import android.content.Context
 import android.text.format.Formatter
+import androidx.compose.runtime.Immutable
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -10,6 +11,7 @@ import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
 import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.util.storage.DiskUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +64,30 @@ data class DownloadedDuplicateGroup(
     val entries: List<CachedDownloadedManga>,
 )
 
+@Immutable
+data class SourceDownloadedLookup(
+    val byDirName: Map<String, Int> = emptyMap(),
+    val byTitle: Map<String, Int> = emptyMap(),
+    val disallowNonAscii: Boolean = false,
+) {
+    fun getChapterCount(mangaTitle: String): Int {
+        if (byDirName.isEmpty() && byTitle.isEmpty()) return 0
+        val dirKey = DiskUtil.buildValidFilename(
+            mangaTitle,
+            disallowNonAscii = disallowNonAscii,
+        ).lowercase()
+        val titleKey = mangaTitle.trim().lowercase()
+        return maxOf(
+            byDirName[dirKey] ?: 0,
+            byTitle[titleKey] ?: 0,
+        )
+    }
+
+    companion object {
+        val Empty = SourceDownloadedLookup()
+    }
+}
+
 /**
  * Coordinates background streaming traversal, manual storage size analysis, tmp cleanup,
  * duplicate detection, read-status lookup, and single/batch deletion (with optional history cleanup)
@@ -111,6 +137,15 @@ class DownloadedSourceManager(
     fun setClearHistoryOnDelete(enabled: Boolean) {
         _clearHistoryOnDelete.value = enabled
         prefs.edit().putBoolean(KEY_CLEAR_HISTORY_ON_DELETE, enabled).apply()
+    }
+
+    /**
+     * Loads persisted cache from internal storage without kicking off any filesystem scan.
+     */
+    fun ensureCacheLoadedOnly() {
+        appScope.launch(Dispatchers.IO) {
+            val _ = downloadedSource.ensureCacheLoaded()
+        }
     }
 
     /**
@@ -199,7 +234,6 @@ class DownloadedSourceManager(
     suspend fun cleanupResidualEntries(items: List<ResidualTmpEntry>): Boolean {
         return try {
             val summary = downloadedSource.cleanupResidualEntries(items)
-            downloadCache.invalidateCache()
             val sizeText = Formatter.formatShortFileSize(context, summary.freedBytes)
             _events.emit(
                 context.getString(
@@ -265,7 +299,12 @@ class DownloadedSourceManager(
                 clearDownloadedSourceHistory(deletedUrls)
             }
 
-            downloadCache.invalidateCache()
+            if (deletedUrls.isNotEmpty()) {
+                val deletedPairs = entries
+                    .filter { it.url in deletedUrls }
+                    .map { it.sourceDirName to it.mangaDirName }
+                downloadCache.removeMangaByDirNames(deletedPairs)
+            }
 
             val msg = when {
                 deletedUrls.isEmpty() -> {

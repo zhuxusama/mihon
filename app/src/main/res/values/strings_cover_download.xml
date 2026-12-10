@@ -7,6 +7,8 @@
     <string name="cover_download_no_chapters">No chapters found for %1$s</string>
     <string name="cover_download_source_unavailable">Source is unavailable for download</string>
     <string name="cover_download_failed">Failed to queue %1$s: %2$s</string>
+    <string name="browse_downloaded_badge">Downloaded</string>
+    <string name="browse_downloaded_badge_count">Downloaded %1$d</string>
 
     <string name="downloaded_source_empty">No downloaded manga yet</string>
     <string name="downloaded_source_empty_with_path">No downloaded manga found\nCurrent folder: %1$s</string>

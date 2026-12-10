@@ -15,6 +15,7 @@ import eu.kanade.presentation.library.components.CommonMangaItemDefaults
 import eu.kanade.presentation.library.components.CoverDownloadState
 import eu.kanade.presentation.library.components.MangaCompactGridItem
 import kotlinx.coroutines.flow.StateFlow
+import mihon.domain.download.SourceDownloadedLookup
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaCover
 import tachiyomi.presentation.core.util.plus
@@ -29,6 +30,7 @@ fun BrowseSourceCompactGrid(
     onMangaDownloadClick: ((Manga) -> Unit)? = null,
     fetchingDownloadIds: Set<Long> = emptySet(),
     queuedDownloadIds: Set<Long> = emptySet(),
+    downloadedLookup: SourceDownloadedLookup = SourceDownloadedLookup.Empty,
 ) {
     LazyVerticalGrid(
         columns = columns,
@@ -44,13 +46,16 @@ fun BrowseSourceCompactGrid(
 
         items(count = mangaList.itemCount) { index ->
             val manga by mangaList[index]?.collectAsState() ?: return@items
+            val downloadedCount = downloadedLookup.getChapterCount(manga.title)
             val downloadState = when {
                 manga.id in fetchingDownloadIds -> CoverDownloadState.Fetching
                 manga.id in queuedDownloadIds -> CoverDownloadState.Queued
+                downloadedCount > 0 -> CoverDownloadState.Downloaded
                 else -> CoverDownloadState.Idle
             }
             BrowseSourceCompactGridItem(
                 manga = manga,
+                downloadedCount = downloadedCount,
                 onClick = { onMangaClick(manga) },
                 onLongClick = { onMangaLongClick(manga) },
                 onClickDownload = onMangaDownloadClick?.let { { it(manga) } },
@@ -69,6 +74,7 @@ fun BrowseSourceCompactGrid(
 @Composable
 private fun BrowseSourceCompactGridItem(
     manga: Manga,
+    downloadedCount: Int = 0,
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = onClick,
     onClickDownload: (() -> Unit)? = null,
@@ -86,6 +92,7 @@ private fun BrowseSourceCompactGridItem(
         coverAlpha = if (manga.favorite) CommonMangaItemDefaults.BrowseFavoriteCoverAlpha else 1f,
         coverBadgeStart = {
             InLibraryBadge(enabled = manga.favorite)
+            DownloadedBrowseBadge(count = downloadedCount)
         },
         onLongClick = onLongClick,
         onClick = onClick,

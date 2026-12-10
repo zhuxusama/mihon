@@ -19,6 +19,7 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.source.Source
 import kotlinx.coroutines.flow.StateFlow
+import mihon.domain.download.SourceDownloadedLookup
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
 import mihon.icons.materialsymbols.rounded.Public
@@ -51,6 +52,7 @@ fun BrowseSourceContent(
     onMangaDownloadClick: ((Manga) -> Unit)? = null,
     fetchingDownloadIds: Set<Long> = emptySet(),
     queuedDownloadIds: Set<Long> = emptySet(),
+    downloadedLookup: SourceDownloadedLookup = SourceDownloadedLookup.Empty,
 ) {
     val context = LocalContext.current
 
@@ -129,6 +131,7 @@ fun BrowseSourceContent(
                 onMangaDownloadClick = onMangaDownloadClick,
                 fetchingDownloadIds = fetchingDownloadIds,
                 queuedDownloadIds = queuedDownloadIds,
+                downloadedLookup = downloadedLookup,
             )
         }
         LibraryDisplayMode.List -> {
@@ -140,6 +143,7 @@ fun BrowseSourceContent(
                 onMangaDownloadClick = onMangaDownloadClick,
                 fetchingDownloadIds = fetchingDownloadIds,
                 queuedDownloadIds = queuedDownloadIds,
+                downloadedLookup = downloadedLookup,
             )
         }
         LibraryDisplayMode.CompactGrid, LibraryDisplayMode.CoverOnlyGrid -> {
@@ -152,6 +156,7 @@ fun BrowseSourceContent(
                 onMangaDownloadClick = onMangaDownloadClick,
                 fetchingDownloadIds = fetchingDownloadIds,
                 queuedDownloadIds = queuedDownloadIds,
+                downloadedLookup = downloadedLookup,
             )
         }
     }

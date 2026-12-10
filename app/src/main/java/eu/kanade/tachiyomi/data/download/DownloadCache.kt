@@ -310,6 +310,23 @@ class DownloadCache(
     }
 
     /**
+     * Passively reads cached chapter counts by lowercased manga directory name for [sourceId]
+     * without triggering a disk re-index.
+     */
+    fun getCachedMangaChapterCounts(sourceId: Long): Map<String, Int> {
+        val mangaDirs = rootDownloadsDir.sourceDirs[sourceId]?.mangaDirs ?: return emptyMap()
+        if (mangaDirs.isEmpty()) return emptyMap()
+        return buildMap(mangaDirs.size) {
+            mangaDirs.forEach { (dirName, dir) ->
+                val count = dir.chapterDirs.size
+                if (count > 0) {
+                    put(dirName.lowercase(), count)
+                }
+            }
+        }
+    }
+
+    /**
      * Removes a manga that has been deleted from this cache.
      *
      * @param manga the manga to remove.
@@ -359,6 +376,30 @@ class DownloadCache(
         }
 
         notifyChanges()
+    }
+
+    /**
+     * Removes deleted manga directories from this cache in place without triggering a full disk scan.
+     */
+    suspend fun removeMangaByDirNames(pairs: Collection<Pair<String, String>>) {
+        if (pairs.isEmpty()) return
+        val targetBySource = pairs.groupBy({ it.first.lowercase() }, { it.second.lowercase() })
+        var changed = false
+        rootDownloadsDirMutex.withLock {
+            rootDownloadsDir.sourceDirs.values.distinct().forEach { sourceDir ->
+                val sourceKey = sourceDir.dir?.name?.lowercase() ?: return@forEach
+                val targetMangaNames = targetBySource[sourceKey]?.toSet() ?: return@forEach
+                val keysToRemove = sourceDir.mangaDirs.keys.filter { it.lowercase() in targetMangaNames }
+                if (keysToRemove.isNotEmpty()) {
+                    sourceDir.mangaDirs -= keysToRemove.toSet()
+                    changed = true
+                }
+            }
+        }
+
+        if (changed) {
+            notifyChanges()
+        }
     }
 
     suspend fun removeSource(source: Source) {

@@ -7,6 +7,8 @@
     <string name="cover_download_no_chapters">找不到《%1$s》的可用章節</string>
     <string name="cover_download_source_unavailable">該來源不可用或不支援下載</string>
     <string name="cover_download_failed">下載《%1$s》失敗：%2$s</string>
+    <string name="browse_downloaded_badge">已下載</string>
+    <string name="browse_downloaded_badge_count">已下載 %1$d</string>
 
     <string name="downloaded_source_empty">尚無已下載漫畫</string>
     <string name="downloaded_source_empty_with_path">找不到已下載漫畫\n目前掃描路徑：%1$s</string>

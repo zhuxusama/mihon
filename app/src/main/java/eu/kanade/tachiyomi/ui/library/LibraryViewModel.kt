@@ -22,6 +22,7 @@ import eu.kanade.presentation.manga.DownloadAction
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
+import eu.kanade.tachiyomi.data.download.DownloadProvider
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -48,6 +49,7 @@ import kotlinx.coroutines.withContext
 import mihon.core.common.utils.mutate
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.download.CoverQuickDownloadManager
+import mihon.domain.download.DownloadedSourceManager
 import mihon.domain.library.model.search.QueryNode
 import mihon.feature.library.matches
 import tachiyomi.core.common.preference.CheckboxState
@@ -97,10 +99,16 @@ class LibraryViewModel(
     private val coverCache: CoverCache,
     private val sourceManager: SourceManager,
     private val downloadManager: DownloadManager,
+    private val downloadProvider: DownloadProvider,
     private val downloadCache: DownloadCache,
     private val trackerManager: TrackerManager,
     private val coverQuickDownloadManager: CoverQuickDownloadManager,
+    private val downloadedSourceManager: DownloadedSourceManager,
 ) : ViewModel() {
+
+    init {
+        downloadedSourceManager.ensureCacheLoadedOnly()
+    }
 
     private val subscriberGate = SubscriberGate()
 
@@ -421,14 +429,41 @@ class LibraryViewModel(
             getLibraryManga.subscribe(),
             getLibraryItemPreferencesFlow(),
             downloadCache.changes.pausedWhileUnsubscribed(),
-        ) { libraryManga, preferences, _ ->
+            downloadedSourceManager.snapshotFlow,
+        ) { libraryManga, preferences, _, downloadedSnapshot ->
             val sources = libraryManga
                 .mapTo(mutableSetOf()) { it.manga.source }
                 .associateWith { sourceManager.getOrStub(it) }
             val downloadCounts = downloadManager.getDownloadCounts(libraryManga.map { it.manga })
+            val indexedByDir = HashMap<Pair<String, String>, Int>(downloadedSnapshot.entries.size)
+            val indexedByTitle = HashMap<Pair<String, String>, Int>(downloadedSnapshot.entries.size)
+            downloadedSnapshot.entries.forEach { entry ->
+                if (entry.chapterCount > 0) {
+                    val srcKey = entry.sourceDirName.lowercase()
+                    val dirPair = srcKey to entry.mangaDirName.lowercase()
+                    indexedByDir[dirPair] = maxOf(indexedByDir[dirPair] ?: 0, entry.chapterCount)
+                    val titlePair = srcKey to entry.title.trim().lowercase()
+                    indexedByTitle[titlePair] = maxOf(indexedByTitle[titlePair] ?: 0, entry.chapterCount)
+                }
+            }
+            val sourceDirNameCache = HashMap<Long, String>()
             libraryManga.map { manga ->
                 val source = sources.getValue(manga.manga.source)
-                val downloadCount = downloadCounts.getValue(manga.id)
+                val cacheDownloadCount = downloadCounts.getValue(manga.id)
+                val indexedDownloadCount = if (manga.manga.isLocal() || indexedByDir.isEmpty()) {
+                    0
+                } else {
+                    val srcKey = sourceDirNameCache.getOrPut(source.id) {
+                        downloadProvider.getSourceDirName(source).lowercase()
+                    }
+                    val dirKey = downloadProvider.getMangaDirName(manga.manga.title).lowercase()
+                    val titleKey = manga.manga.title.trim().lowercase()
+                    maxOf(
+                        indexedByDir[srcKey to dirKey] ?: 0,
+                        indexedByTitle[srcKey to titleKey] ?: 0,
+                    )
+                }
+                val downloadCount = maxOf(cacheDownloadCount, indexedDownloadCount)
                 LibraryItem(
                     libraryManga = manga,
                     downloadCount = downloadCount,
