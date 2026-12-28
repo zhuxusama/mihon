@@ -13,8 +13,10 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.navigation3.runtime.result.ResultEffect
@@ -36,6 +39,7 @@ import eu.kanade.presentation.browse.components.BrowseSourceToolbar
 import eu.kanade.presentation.browse.components.RemoveMangaDialog
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.manga.DuplicateMangaDialog
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceViewModel.Listing
 import eu.kanade.tachiyomi.ui.browse.source.downloaded.DownloadedBrowseScreen
@@ -107,6 +111,7 @@ fun BrowseSourceScreen(
     }
 
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val uriHandler = LocalUriHandler.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -130,7 +135,22 @@ fun BrowseSourceScreen(
     LaunchedEffect(Unit) {
         viewModel.downloadEvents.collect { event ->
             if (event.screenTag == CoverQuickDownloadManager.SCREEN_BROWSE) {
-                snackbarHostState.showSnackbar(event.message)
+                snackbarHostState.currentSnackbarData?.dismiss()
+                scope.launch {
+                    val dupManga = event.duplicateManga
+                    if (dupManga != null) {
+                        val result = snackbarHostState.showSnackbar(
+                            message = event.message,
+                            actionLabel = context.getString(R.string.cover_download_force_action),
+                            duration = SnackbarDuration.Long,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            viewModel.downloadAllChapters(dupManga, forceDownload = true)
+                        }
+                    } else {
+                        snackbarHostState.showSnackbar(event.message)
+                    }
+                }
             }
         }
     }
@@ -234,7 +254,11 @@ fun BrowseSourceScreen(
             onHelpClick = { uriHandler.openUri(Constants.URL_HELP) },
             onLocalSourceHelpClick = onHelpClick,
             onMangaClick = { navigator.push(MangaRoute(it.id, true)) },
-            onMangaDownloadClick = viewModel::downloadAllChapters.takeIf { source is HttpSource },
+            onMangaDownloadClick = if (source is HttpSource) {
+                { viewModel.downloadAllChapters(it) }
+            } else {
+                null
+            },
             fetchingDownloadIds = fetchingDownloadIds,
             queuedDownloadIds = queuedDownloadIds,
             downloadedLookup = downloadedLookup,

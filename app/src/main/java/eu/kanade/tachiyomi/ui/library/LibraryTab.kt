@@ -3,8 +3,10 @@ package eu.kanade.tachiyomi.ui.library
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +29,7 @@ import eu.kanade.presentation.library.components.LibraryContent
 import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.manga.components.LibraryBottomActionMenu
 import eu.kanade.presentation.more.onboarding.GETTING_STARTED_URL
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
 import eu.kanade.tachiyomi.ui.home.ShowBottomNavEvent
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
@@ -73,7 +76,22 @@ fun LibraryTab() {
     LaunchedEffect(Unit) {
         viewModel.downloadEvents.collect { event ->
             if (event.screenTag == CoverQuickDownloadManager.SCREEN_LIBRARY) {
-                snackbarHostState.showSnackbar(event.message)
+                snackbarHostState.currentSnackbarData?.dismiss()
+                scope.launch {
+                    val dupManga = event.duplicateManga
+                    if (dupManga != null) {
+                        val result = snackbarHostState.showSnackbar(
+                            message = event.message,
+                            actionLabel = context.getString(R.string.cover_download_force_action),
+                            duration = SnackbarDuration.Long,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            viewModel.downloadAllChapters(dupManga, forceDownload = true)
+                        }
+                    } else {
+                        snackbarHostState.showSnackbar(event.message)
+                    }
+                }
             }
         }
     }

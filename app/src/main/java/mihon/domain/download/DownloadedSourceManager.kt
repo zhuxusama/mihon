@@ -19,9 +19,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
@@ -32,6 +36,7 @@ import tachiyomi.domain.chapter.interactor.UpdateChapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
 import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.history.interactor.RemoveHistory
+import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.repository.MangaRepository
@@ -65,22 +70,47 @@ data class DownloadedDuplicateGroup(
 )
 
 @Immutable
+data class DownloadedTitleMatch(
+    val title: String,
+    val sourceDirName: String,
+    val chapterCount: Int,
+    val isFuzzy: Boolean,
+    val isSameSource: Boolean,
+)
+
+@Immutable
 data class SourceDownloadedLookup(
-    val byDirName: Map<String, Int> = emptyMap(),
-    val byTitle: Map<String, Int> = emptyMap(),
+    val bySameSourceDir: Map<String, DownloadedTitleMatch> = emptyMap(),
+    val byGlobalDir: Map<String, DownloadedTitleMatch> = emptyMap(),
+    val byGlobalTitle: Map<String, DownloadedTitleMatch> = emptyMap(),
+    val byGlobalFuzzy: Map<String, DownloadedTitleMatch> = emptyMap(),
     val disallowNonAscii: Boolean = false,
 ) {
-    fun getChapterCount(mangaTitle: String): Int {
-        if (byDirName.isEmpty() && byTitle.isEmpty()) return 0
+    fun findMatch(mangaTitle: String): DownloadedTitleMatch? {
+        if (bySameSourceDir.isEmpty() && byGlobalDir.isEmpty() && byGlobalTitle.isEmpty() && byGlobalFuzzy.isEmpty()) {
+            return null
+        }
         val dirKey = DiskUtil.buildValidFilename(
             mangaTitle,
             disallowNonAscii = disallowNonAscii,
         ).lowercase()
-        val titleKey = mangaTitle.trim().lowercase()
-        return maxOf(
-            byDirName[dirKey] ?: 0,
-            byTitle[titleKey] ?: 0,
-        )
+        val exactTitleKey = DownloadedSourceManager.normalizeExactTitleKey(mangaTitle)
+
+        bySameSourceDir[dirKey]?.let { return it }
+        byGlobalDir[dirKey]?.let { return it }
+        if (exactTitleKey.isNotEmpty()) {
+            byGlobalTitle[exactTitleKey]?.let { return it }
+        }
+
+        val fuzzyKey = DownloadedSourceManager.normalizeTitleForFuzzyMatch(mangaTitle)
+        if (fuzzyKey.isNotEmpty()) {
+            byGlobalFuzzy[fuzzyKey]?.let { return it }
+        }
+        return null
+    }
+
+    fun getChapterCount(mangaTitle: String): Int {
+        return findMatch(mangaTitle)?.chapterCount ?: 0
     }
 
     companion object {
@@ -102,6 +132,7 @@ class DownloadedSourceManager(
     private val downloadManager: DownloadManager,
     private val downloadProvider: DownloadProvider,
     private val downloadCache: DownloadCache,
+    private val libraryPreferences: LibraryPreferences,
     private val mangaRepository: MangaRepository,
     private val chapterRepository: ChapterRepository,
     private val networkToLocalManga: NetworkToLocalManga,
@@ -115,6 +146,124 @@ class DownloadedSourceManager(
 
     val snapshotFlow: StateFlow<DownloadedIndexSnapshot>
         get() = downloadedSource.snapshotFlow
+
+    val globalDownloadedLookup: StateFlow<SourceDownloadedLookup> = combine(
+        downloadedSource.snapshotFlow,
+        downloadCache.changes,
+    ) { snapshot, _ ->
+        buildDownloadedLookup(
+            currentSourceDirName = null,
+            disallowNonAscii = libraryPreferences.disallowNonAsciiFilenames.get(),
+            snapshot = snapshot,
+        )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(appScope, SharingStarted.Eagerly, SourceDownloadedLookup.Empty)
+
+    fun buildDownloadedLookup(
+        currentSourceDirName: String?,
+        disallowNonAscii: Boolean,
+        snapshot: DownloadedIndexSnapshot = snapshotFlow.value,
+    ): SourceDownloadedLookup {
+        val cachedEntries = downloadCache.getAllCachedMangaChapterCounts()
+        if (snapshot.entries.isEmpty() && cachedEntries.isEmpty()) {
+            return SourceDownloadedLookup.Empty
+        }
+
+        val cap = (snapshot.entries.size + cachedEntries.size).coerceAtLeast(16)
+        val bySameSourceDir = HashMap<String, DownloadedTitleMatch>()
+        val byGlobalDir = HashMap<String, DownloadedTitleMatch>(cap)
+        val byGlobalTitle = HashMap<String, DownloadedTitleMatch>(cap)
+        val byGlobalFuzzy = HashMap<String, DownloadedTitleMatch>(cap)
+
+        fun putIfBetter(map: HashMap<String, DownloadedTitleMatch>, key: String, candidate: DownloadedTitleMatch) {
+            if (key.isEmpty()) return
+            val prev = map[key]
+            if (
+                prev == null ||
+                (candidate.isSameSource && !prev.isSameSource) ||
+                (candidate.isSameSource == prev.isSameSource && candidate.chapterCount > prev.chapterCount)
+            ) {
+                map[key] = candidate
+            }
+        }
+
+        fun record(sourceDirName: String, mangaDirName: String, displayTitle: String, chapterCount: Int) {
+            if (chapterCount <= 0) return
+            val sameSource = currentSourceDirName != null &&
+                sourceDirName.equals(currentSourceDirName, ignoreCase = true)
+
+            val exactMatch = DownloadedTitleMatch(
+                title = displayTitle,
+                sourceDirName = sourceDirName,
+                chapterCount = chapterCount,
+                isFuzzy = false,
+                isSameSource = sameSource,
+            )
+            val dirKey = mangaDirName.lowercase()
+            if (sameSource) {
+                putIfBetter(bySameSourceDir, dirKey, exactMatch)
+            }
+            putIfBetter(byGlobalDir, dirKey, exactMatch)
+            putIfBetter(byGlobalTitle, normalizeExactTitleKey(displayTitle), exactMatch)
+            putIfBetter(byGlobalTitle, normalizeExactTitleKey(mangaDirName), exactMatch)
+
+            val fuzzyMatch = exactMatch.copy(isFuzzy = true)
+            putIfBetter(byGlobalFuzzy, normalizeTitleForFuzzyMatch(displayTitle), fuzzyMatch)
+            putIfBetter(byGlobalFuzzy, normalizeTitleForFuzzyMatch(mangaDirName), fuzzyMatch)
+        }
+
+        snapshot.entries.forEach { entry ->
+            record(
+                sourceDirName = entry.sourceDirName,
+                mangaDirName = entry.mangaDirName,
+                displayTitle = entry.title,
+                chapterCount = entry.chapterCount,
+            )
+        }
+
+        cachedEntries.forEach { (sourceDirName, mangaDirName, count) ->
+            record(
+                sourceDirName = sourceDirName,
+                mangaDirName = mangaDirName,
+                displayTitle = mangaDirName,
+                chapterCount = count,
+            )
+        }
+
+        return SourceDownloadedLookup(
+            bySameSourceDir = bySameSourceDir,
+            byGlobalDir = byGlobalDir,
+            byGlobalTitle = byGlobalTitle,
+            byGlobalFuzzy = byGlobalFuzzy,
+            disallowNonAscii = disallowNonAscii,
+        )
+    }
+
+    /**
+     * O(1) in-memory lookup checking if a manga with the same or fuzzy-matching title is already
+     * downloaded anywhere in the local downloads folder (cross-source).
+     */
+    suspend fun findDownloadedMatch(
+        mangaTitle: String,
+        sourceDirName: String? = null,
+    ): DownloadedTitleMatch? {
+        val _ = downloadedSource.ensureCacheLoaded()
+        val lookup = globalDownloadedLookup.value
+        val effectiveLookup = if (lookup === SourceDownloadedLookup.Empty) {
+            buildDownloadedLookup(
+                currentSourceDirName = sourceDirName,
+                disallowNonAscii = libraryPreferences.disallowNonAsciiFilenames.get(),
+                snapshot = snapshotFlow.value,
+            )
+        } else {
+            lookup
+        }
+        val hit = effectiveLookup.findMatch(mangaTitle) ?: return null
+        val sameSource = sourceDirName != null &&
+            hit.sourceDirName.equals(sourceDirName, ignoreCase = true)
+        return hit.copy(isSameSource = sameSource)
+    }
 
     private val _progress = MutableStateFlow(DownloadedScanProgress())
     val progress: StateFlow<DownloadedScanProgress> = _progress.asStateFlow()
@@ -514,15 +663,45 @@ class DownloadedSourceManager(
 
         private val BRACKET_TAG_REGEX = Regex("""(\[[^\[\]]*]|\([^()]*\)|【[^【】]*】|（[^（）]*）)""")
         private val NON_WORD_REGEX = Regex("""[^\p{L}\p{N}]+""")
+        private val WHITESPACE_REGEX = Regex("""\s+""")
+
+        private fun countCjkChars(text: String): Int {
+            var count = 0
+            for (ch in text) {
+                val code = ch.code
+                if (
+                    code in 0x3040..0x30FF ||
+                    code in 0x3400..0x9FFF ||
+                    code in 0xAC00..0xD7AF
+                ) {
+                    count++
+                }
+            }
+            return count
+        }
+
+        internal fun isValidFuzzyKey(key: String): Boolean {
+            return key.length >= 4 || countCjkChars(key) >= 3
+        }
+
+        internal fun normalizeExactTitleKey(title: String): String {
+            val nfkc = Normalizer.normalize(title, Normalizer.Form.NFKC).trim().lowercase()
+            return WHITESPACE_REGEX.replace(nfkc, " ")
+        }
 
         internal fun normalizeTitleForDuplicateCheck(title: String): String {
             val nfkc = Normalizer.normalize(title, Normalizer.Form.NFKC).lowercase()
             val strippedBrackets = BRACKET_TAG_REGEX.replace(nfkc, " ")
             val strippedKey = NON_WORD_REGEX.replace(strippedBrackets, "")
-            if (strippedKey.length >= 4) {
+            if (isValidFuzzyKey(strippedKey)) {
                 return strippedKey
             }
             return NON_WORD_REGEX.replace(nfkc, "")
+        }
+
+        internal fun normalizeTitleForFuzzyMatch(title: String): String {
+            val key = normalizeTitleForDuplicateCheck(title)
+            return if (isValidFuzzyKey(key)) key else ""
         }
 
         fun compactSourceLabel(sourceDirName: String): String {

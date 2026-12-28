@@ -7,6 +7,9 @@
     <string name="cover_download_no_chapters">No chapters found for %1$s</string>
     <string name="cover_download_source_unavailable">Source is unavailable for download</string>
     <string name="cover_download_failed">Failed to queue %1$s: %2$s</string>
+    <string name="cover_download_duplicate_exact_blocked">Already downloaded \"%1$s\" (%2$s), skipped</string>
+    <string name="cover_download_duplicate_fuzzy_blocked">Similar manga already downloaded: \"%1$s\" (%2$s), skipped</string>
+    <string name="cover_download_force_action">Download anyway</string>
     <string name="browse_downloaded_badge">Downloaded</string>
     <string name="browse_downloaded_badge_count">Downloaded %1$d</string>
 

@@ -118,35 +118,22 @@ class BrowseSourceViewModel(
         if (currentSource == null || currentSource.isLocal()) {
             SourceDownloadedLookup.Empty
         } else {
-            val sourceDirName = downloadProvider.getSourceDirName(currentSource)
-            val byDir = HashMap<String, Int>()
-            val byTitle = HashMap<String, Int>()
-            snapshot.entries.forEach { entry ->
-                if (entry.sourceDirName.equals(sourceDirName, ignoreCase = true) && entry.chapterCount > 0) {
-                    val dirKey = entry.mangaDirName.lowercase()
-                    byDir[dirKey] = maxOf(byDir[dirKey] ?: 0, entry.chapterCount)
-                    val titleKey = entry.title.trim().lowercase()
-                    byTitle[titleKey] = maxOf(byTitle[titleKey] ?: 0, entry.chapterCount)
-                }
-            }
-            downloadCache.getCachedMangaChapterCounts(currentSource.id).forEach { (dirKey, count) ->
-                byDir[dirKey] = maxOf(byDir[dirKey] ?: 0, count)
-            }
-            SourceDownloadedLookup(
-                byDirName = byDir,
-                byTitle = byTitle,
+            downloadedSourceManager.buildDownloadedLookup(
+                currentSourceDirName = downloadProvider.getSourceDirName(currentSource),
                 disallowNonAscii = libraryPreferences.disallowNonAsciiFilenames.get(),
+                snapshot = snapshot,
             )
         }
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), SourceDownloadedLookup.Empty)
 
-    fun downloadAllChapters(manga: Manga) {
+    fun downloadAllChapters(manga: Manga, forceDownload: Boolean = false) {
         coverQuickDownloadManager.downloadAllChapters(
             manga = manga,
             screenTag = CoverQuickDownloadManager.SCREEN_BROWSE,
             refreshFromRemote = true,
+            forceDownload = forceDownload,
         )
     }
 

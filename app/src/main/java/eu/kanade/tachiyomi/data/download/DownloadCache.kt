@@ -327,6 +327,26 @@ class DownloadCache(
     }
 
     /**
+     * Passively reads all cached (sourceDirName, mangaDirName, chapterCount) entries across
+     * all sources currently held in memory without triggering any filesystem scan.
+     */
+    fun getAllCachedMangaChapterCounts(): List<Triple<String, String, Int>> {
+        val distinctSources = rootDownloadsDir.sourceDirs.values.distinct()
+        if (distinctSources.isEmpty()) return emptyList()
+        val out = ArrayList<Triple<String, String, Int>>()
+        distinctSources.forEach { sourceDir ->
+            val sourceDirName = sourceDir.dir?.name ?: return@forEach
+            sourceDir.mangaDirs.forEach { (dirName, dir) ->
+                val count = dir.chapterDirs.size
+                if (count > 0) {
+                    out.add(Triple(sourceDirName, dirName, count))
+                }
+            }
+        }
+        return out
+    }
+
+    /**
      * Removes a manga that has been deleted from this cache.
      *
      * @param manga the manga to remove.

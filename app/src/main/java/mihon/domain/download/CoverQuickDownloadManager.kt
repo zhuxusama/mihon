@@ -55,6 +55,7 @@ class CoverQuickDownloadManager(
     private val getChaptersByMangaId: GetChaptersByMangaId,
     private val downloadManager: DownloadManager,
     private val downloadProvider: DownloadProvider,
+    private val downloadedSourceManager: DownloadedSourceManager,
     private val coverCache: CoverCache,
 ) {
 
@@ -76,6 +77,7 @@ class CoverQuickDownloadManager(
         manga: Manga,
         screenTag: String,
         refreshFromRemote: Boolean,
+        forceDownload: Boolean = false,
     ) {
         if (manga.isLocal()) return
         if (manga.id in _fetchingMangaIds.value) return
@@ -87,6 +89,32 @@ class CoverQuickDownloadManager(
                 if (source == null) {
                     emitEvent(screenTag, context.getString(R.string.cover_download_source_unavailable))
                     return@launch
+                }
+
+                // O(1) click validation: skip re-downloading if exact or fuzzy match already exists locally
+                if (!forceDownload) {
+                    val localMatch = downloadedSourceManager.findDownloadedMatch(
+                        mangaTitle = manga.title,
+                        sourceDirName = downloadProvider.getSourceDirName(source),
+                    )
+                    if (localMatch != null) {
+                        val srcLabel = DownloadedSourceManager.compactSourceLabel(localMatch.sourceDirName)
+                        val msg = if (localMatch.isFuzzy) {
+                            context.getString(
+                                R.string.cover_download_duplicate_fuzzy_blocked,
+                                localMatch.title,
+                                srcLabel,
+                            )
+                        } else {
+                            context.getString(
+                                R.string.cover_download_duplicate_exact_blocked,
+                                localMatch.title,
+                                srcLabel,
+                            )
+                        }
+                        emitEvent(screenTag = screenTag, message = msg, duplicateManga = manga)
+                        return@launch
+                    }
                 }
 
                 var targetManga = manga
@@ -153,8 +181,12 @@ class CoverQuickDownloadManager(
         }
     }
 
-    private suspend fun emitEvent(screenTag: String, message: String) {
-        _events.emit(Event(screenTag = screenTag, message = message))
+    private suspend fun emitEvent(
+        screenTag: String,
+        message: String,
+        duplicateManga: Manga? = null,
+    ) {
+        _events.emit(Event(screenTag = screenTag, message = message, duplicateManga = duplicateManga))
     }
 
     private suspend fun saveCoverToDownloadDir(manga: Manga, source: HttpSource) {
@@ -207,6 +239,7 @@ class CoverQuickDownloadManager(
     data class Event(
         val screenTag: String,
         val message: String,
+        val duplicateManga: Manga? = null,
     )
 
     companion object {
